@@ -1,62 +1,115 @@
 :root {
-  /* BOND WORLD ONLINE — UI DESIGN SYSTEM 2026 TOKENS */
-  --font-retro: 'Silkscreen', 'Chakra Petch', sans-serif;
-  --font-thai: 'Chakra Petch', 'Silkscreen', sans-serif;
+  /* ============================================================
+     BOND WORLD ONLINE — CANONICAL DESIGN TOKENS (design-system/tokens.md)
+     ============================================================ */
+  --bond-bg-0: #090d13;
+  --bond-bg-1: #101722;
+  --bond-bg-2: #172231;
+  --bond-surface-1: #202c3b;
+  --bond-surface-2: #2b3949;
 
-  /* Metallic Bronze & Gold Trim */
-  --gold-hi: #ffe38a;
-  --gold-mid: #cfa048;
-  --gold-lo: #6e4c1d;
-  --gold-dark: #38250c;
+  --bond-border: #536171;
+  --bond-border-subtle: rgba(83, 97, 113, 0.42);
+  --bond-border-strong: #8d7950;
 
-  /* Dimensional Dark Slate & Mahogany Surfaces */
-  --surface-top: rgba(29, 39, 64, 0.96);
-  --surface-bot: rgba(14, 19, 34, 0.96);
-  --surface-recess: #0c111e;
-  --surface-slot: #121a2d;
-  --surface-slot-hover: #1d2a47;
+  --bond-text-primary: #f2ead8;
+  --bond-text-secondary: #b9b5a9;
+  --bond-text-muted: #858b91;
+  --bond-text-inverse: #11151b;
 
-  /* Borders & Rivets */
-  --border-inner: #35476e;
-  --border-subtle: #253352;
-  --sapphire-glow: #5cd6ff;
+  --bond-gold: #d5ad5b;
+  --bond-gold-bright: #f1d28a;
+  --bond-gold-dim: #735a2a;
+  --bond-teal: #55c5bd;
+  --bond-arcane: #8f83df;
 
-  /* Text Hierarchy */
-  --text-primary: #f2f6ff;
-  --text-gold: #ffe9a8;
-  --text-muted: #9cb0d1;
+  --bond-health: #d85b5b;
+  --bond-health-dark: #942e32;
+  --bond-mana: #579fe0;
+  --bond-mana-dark: #255a96;
+  --bond-stamina: #70b879;
+  --bond-xp: #d5ad5b;
+  --bond-xp-dark: #8c6922;
 
-  /* Vital Bars */
-  --hp-top: #ff5768;
-  --hp-bot: #ad1c2e;
-  --mp-top: #4da3ff;
-  --mp-bot: #1f59b0;
-  --exp-top: #ffd54d;
-  --exp-bot: #bd8012;
+  --bond-warning: #e4a84f;
+  --bond-danger: #e05252;
+  --bond-success: #70b879;
 
-  /* Rarity Colors */
-  --rarity-common: #d4d8e0;
-  --rarity-uncommon: #52e07a;
-  --rarity-rare: #4da6ff;
-  --rarity-epic: #c66bff;
-  --rarity-legendary: #ffb830;
+  /* Spacing scale (4px increments) */
+  --bond-space-1: 4px;
+  --bond-space-2: 8px;
+  --bond-space-3: 12px;
+  --bond-space-4: 16px;
+  --bond-space-5: 20px;
+  --bond-space-6: 24px;
+  --bond-space-8: 32px;
+  --bond-space-10: 40px;
+  --bond-space-12: 48px;
 
-  /* Depth & Shadows */
-  --shadow-panel:
-    inset 0 1px 0 rgba(255, 227, 138, 0.5),
-    inset 0 0 0 2px #293757,
-    0 10px 26px rgba(4, 7, 15, 0.78);
-  --shadow-slot:
-    inset 0 2px 5px rgba(0, 0, 0, 0.75),
-    inset 0 -1px 0 rgba(124, 154, 214, 0.25);
-  --shadow-btn:
-    inset 0 2px 0 rgba(255, 255, 255, 0.16),
-    inset 0 -2px 0 rgba(0, 0, 0, 0.45),
-    0 3px 6px rgba(0, 0, 0, 0.55);
+  /* Radius */
+  --bond-radius-sm: 4px;
+  --bond-radius-md: 8px;
+  --bond-radius-lg: 12px;
 
-  /* Spacing Scale */
-  --sp-1: 4px;
-  --sp-2: 8px;
-  --sp-3: 12px;
-  --sp-4: 16px;
+  /* Elevation & Glow */
+  --bond-shadow-panel: 0 8px 28px rgba(0, 0, 0, 0.42);
+  --bond-shadow-raised: 0 3px 0 rgba(0, 0, 0, 0.42), 0 8px 18px rgba(0, 0, 0, 0.24);
+  --bond-shadow-inset: inset 0 2px 5px rgba(0, 0, 0, 0.55), inset 0 -1px 0 rgba(242, 234, 216, 0.08);
+  --bond-glow-gold: 0 0 12px rgba(213, 173, 91, 0.22);
+  --bond-glow-teal: 0 0 10px rgba(85, 197, 189, 0.24);
+
+  /* Motion */
+  --bond-motion-fast: 120ms;
+  --bond-motion-normal: 200ms;
+  --bond-motion-slow: 320ms;
+  --bond-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  /* Typography */
+  --bond-font-body: 'Noto Sans Thai', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --bond-font-pixel: 'Silkscreen', monospace;
+
+  /* Rarity Tokens (paired with non-color labels/pips in components) */
+  --rarity-common: #b9b5a9;
+  --rarity-uncommon: #70b879;
+  --rarity-rare: #579fe0;
+  --rarity-epic: #8f83df;
+  --rarity-legendary: #f1d28a;
+
+  /* Safe-Area Insets */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+
+  /* Legacy Aliases (mapped to canonical --bond-* tokens) */
+  --font-retro: var(--bond-font-pixel);
+  --font-thai: var(--bond-font-body);
+  --gold-hi: var(--bond-gold-bright);
+  --gold-mid: var(--bond-gold);
+  --gold-lo: var(--bond-border-strong);
+  --gold-dark: var(--bond-bg-0);
+  --surface-top: var(--bond-bg-2);
+  --surface-bot: var(--bond-bg-1);
+  --surface-recess: var(--bond-bg-0);
+  --surface-slot: var(--bond-surface-1);
+  --surface-slot-hover: var(--bond-surface-2);
+  --border-inner: var(--bond-border);
+  --border-subtle: var(--bond-border-subtle);
+  --sapphire-glow: var(--bond-teal);
+  --text-primary: var(--bond-text-primary);
+  --text-gold: var(--bond-gold-bright);
+  --text-muted: var(--bond-text-secondary);
+  --hp-top: var(--bond-health);
+  --hp-bot: var(--bond-health-dark);
+  --mp-top: var(--bond-mana);
+  --mp-bot: var(--bond-mana-dark);
+  --exp-top: var(--bond-xp);
+  --exp-bot: var(--bond-xp-dark);
+  --shadow-panel: var(--bond-shadow-panel);
+  --shadow-slot: var(--bond-shadow-inset);
+  --shadow-btn: var(--bond-shadow-raised);
+  --sp-1: var(--bond-space-1);
+  --sp-2: var(--bond-space-2);
+  --sp-3: var(--bond-space-3);
+  --sp-4: var(--bond-space-4);
 }
