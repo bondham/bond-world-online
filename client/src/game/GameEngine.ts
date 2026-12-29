@@ -90,6 +90,21 @@ export function startBondWorldGame(): {
   subscribeAuth((user) => {
     if (user) {
       hud.setAuthUser(user.displayName || user.email || 'ผู้กล้า Google', user.email || '');
+      void SaveSystem.loadCloud().then((loaded) => {
+        if (loaded.ok && loaded.state && worldScene.player) {
+          const local = SaveSystem.loadLocal();
+          const cloudTime = loaded.savedAt ? Date.parse(loaded.savedAt) : 0;
+          const localTime = local.savedAt ? Date.parse(local.savedAt) : 0;
+          if (!local.ok || cloudTime >= localTime) {
+            worldScene.loadSavedPlayerState(loaded.state, true);
+            hud.hideEntryOverlay();
+            hud.showToast(
+              `☁ เล่นต่ออัตโนมัติจาก PostgreSQL: ${loaded.state.name} (Lv.${loaded.state.level})`,
+              'quest'
+            );
+          }
+        }
+      });
     } else {
       hud.setAuthUser(null, null);
     }
@@ -127,6 +142,10 @@ export function startBondWorldGame(): {
     onTogglePanel: (panel) => hud.togglePanel(panel),
     onFocusChat: () => hud.focusChat(),
     onSocialUpdate: (social) => hud.updateSocialState(social),
+    onAutoResumed: (state) => {
+      hud.hideEntryOverlay();
+      hud.showToast(`▶ โหลดเซฟอัตโนมัติ: ${state.name} (Lv.${state.level}) พร้อมเล่นต่อทันที!`, 'quest');
+    },
   });
 
   const config: Phaser.Types.Core.GameConfig = {

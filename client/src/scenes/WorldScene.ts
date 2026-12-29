@@ -71,6 +71,7 @@ export interface WorldCallbacks {
   ) => void;
   onFocusChat: () => void;
   onSocialUpdate?: (state: OnlineSocialState) => void;
+  onAutoResumed?: (state: PlayerState, source: 'local' | 'postgresql') => void;
 }
 
 const MONSTER_SPAWNS: Array<{ templateId: string; tx: number; ty: number }> = [
@@ -242,17 +243,36 @@ export class WorldScene extends Phaser.Scene {
     this.bindRagnarokMouseControls();
 
     this.callbacks?.onMapReady(this.worldMap);
-    this.emitZoneAndState(true);
 
-    // Periodic 30-second Auto-Save (PostgreSQL Cloud when signed in + Local backup)
+    // Auto-Resume immediately if a saved game exists
+    const existingLocal = SaveSystem.loadLocal();
+    if (existingLocal.ok && existingLocal.state) {
+      this.loadSavedPlayerState(existingLocal.state, true);
+      this.callbacks?.onAutoResumed?.(existingLocal.state, 'local');
+    } else {
+      this.emitZoneAndState(true);
+    }
+
+    // Periodic 15-second Auto-Save (PostgreSQL Cloud when signed in + Local backup)
     this.time.addEvent({
-      delay: 30000,
+      delay: 15000,
       loop: true,
       callback: () => {
         if (this.player) {
-          void SaveSystem.saveCloud(this.player.state);
+          SaveSystem.scheduleAutoSave(this.player.state, true);
         }
       },
+    });
+
+    // Save immediately when switching tabs or closing browser
+    const saveNow = () => {
+      if (this.player) {
+        SaveSystem.scheduleAutoSave(this.player.state, true);
+      }
+    };
+    window.addEventListener('beforeunload', saveNow);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') saveNow();
     });
 
     this.initMultiplayer();
@@ -1431,6 +1451,10 @@ export class WorldScene extends Phaser.Scene {
           }
         : null;
 
+    if (force) {
+      SaveSystem.scheduleAutoSave(this.player.state);
+    }
+
     this.callbacks?.onStateChange(
       this.player,
       zone.name,
@@ -1443,7 +1467,7 @@ export class WorldScene extends Phaser.Scene {
     );
   }
 
-  public loadSavedPlayerState(saved: PlayerState): void {
+  public loadSavedPlayerState(saved: PlayerState, silent = false): void {
     if (!this.player) return;
     this.clearMouseTargets();
     this.player.state = structuredClone(saved);
@@ -1463,12 +1487,14 @@ export class WorldScene extends Phaser.Scene {
     }
 
     this.lastZoneId = '';
-    this.emitZoneAndState(true);
-    this.pushChat(
-      'system',
-      'ระบบเซฟ',
-      `โหลดข้อมูลตัวละคร "${this.player.state.name}" (Lv.${this.player.state.level}, ${this.player.state.gold} G) สำเร็จ!`
-    );
+    this.emitZoneAndState(false);
+    if (!silent) {
+      this.pushChat(
+        'system',
+        'ระบบเซฟ',
+        `โหลดข้อมูลตัวละคร "${this.player.state.name}" (Lv.${this.player.state.level}, ${this.player.state.gold} G) สำเร็จ!`
+      );
+    }
   }
 
   public sendOnlineChat(rawText: string): void {

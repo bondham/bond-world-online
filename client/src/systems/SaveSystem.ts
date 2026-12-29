@@ -34,6 +34,47 @@ export interface LoadOperationResult {
  * 2. Instant Local Fallback: Browser localStorage auto-save so guests & offline players never lose progress
  */
 export class SaveSystem {
+  private static cloudDebounceTimer: number | null = null;
+  private static pendingState: PlayerState | null = null;
+
+  public static hasLocalSave(): boolean {
+    try {
+      return Boolean(window.localStorage.getItem(LOCAL_SAVE_KEY));
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Instant localStorage save + debounced (1.5s) PostgreSQL Cloud sync.
+   * Safe to call on every progression event (combat, loot, quests, equip, zone change).
+   */
+  public static scheduleAutoSave(state: PlayerState, immediateCloud = false): void {
+    this.saveLocal(state);
+    this.pendingState = structuredClone(state);
+
+    if (immediateCloud) {
+      if (this.cloudDebounceTimer !== null) {
+        window.clearTimeout(this.cloudDebounceTimer);
+        this.cloudDebounceTimer = null;
+      }
+      if (auth.currentUser) {
+        void this.saveCloud(this.pendingState);
+      }
+      return;
+    }
+
+    if (this.cloudDebounceTimer !== null) {
+      window.clearTimeout(this.cloudDebounceTimer);
+    }
+    this.cloudDebounceTimer = window.setTimeout(() => {
+      this.cloudDebounceTimer = null;
+      if (this.pendingState && auth.currentUser) {
+        void this.saveCloud(this.pendingState);
+      }
+    }, 1500);
+  }
+
   public static saveLocal(state: PlayerState): SaveOperationResult {
     try {
       const savedAt = new Date().toISOString();

@@ -361,7 +361,11 @@ export class HudController {
     this.questTrackerEl = this.root.querySelector('#hud-quest-tracker')!;
 
     this.bindEvents();
-    this.openEntryOverlay();
+    if (!window.localStorage.getItem('bond_world_online_save_v1')) {
+      this.openEntryOverlay();
+    } else {
+      this.hideEntryOverlay();
+    }
   }
 
   private bindEvents(): void {
@@ -428,6 +432,10 @@ export class HudController {
     if (this.activePanel === 'party') {
       this.renderActiveModal();
     }
+  }
+
+  public hideEntryOverlay(): void {
+    this.entryOverlayEl.classList.add('hidden');
   }
 
   public openEntryOverlay(): void {
