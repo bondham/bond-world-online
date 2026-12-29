@@ -1,13 +1,18 @@
 {
   "name": "@bond-world/server",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "echo 'Server runtime will be activated in Phase 3 (Online Multiplayer)'",
-    "build": "echo 'Server build will be activated in Phase 3'"
+    "dev": "node --experimental-strip-types src/index.ts",
+    "build": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --experimental-strip-types tests/*.test.ts"
   },
   "dependencies": {
     "@bond-world/shared": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12"
   }
 }

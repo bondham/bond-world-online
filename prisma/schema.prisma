@@ -7,6 +7,10 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// ============================================================================
+// EXISTING CORE MODELS (Preserved & Extended with Quest Engine Relations)
+// ============================================================================
+
 model Account {
   id           String      @id @default(cuid())
   username     String      @unique
@@ -18,29 +22,40 @@ model Account {
 }
 
 model Character {
-  id              String          @id @default(cuid())
+  id              String                    @id @default(cuid())
   accountId       String
-  account         Account         @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  name            String          @unique
-  appearance      Json            @default("{}")
-  zoneId          String          @default("starting_town")
-  posX            Float           @default(384)
-  posY            Float           @default(384)
-  level           Int             @default(1)
-  exp             Int             @default(0)
-  hp              Int             @default(100)
-  maxHp           Int             @default(100)
-  mp              Int             @default(50)
-  maxMp           Int             @default(50)
-  strength        Int             @default(10)
-  agility         Int             @default(10)
-  intelligence    Int             @default(10)
-  attributePoints Int             @default(0)
-  gold            Int             @default(50)
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
+  account         Account                   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  name            String                    @unique
+  appearance      Json                      @default("{}")
+  zoneId          String                    @default("greenfield_village")
+  posX            Float                     @default(384)
+  posY            Float                     @default(384)
+  level           Int                       @default(1)
+  exp             Int                       @default(0)
+  hp              Int                       @default(100)
+  maxHp           Int                       @default(100)
+  mp              Int                       @default(50)
+  maxMp           Int                       @default(50)
+  strength        Int                       @default(10)
+  agility         Int                       @default(10)
+  intelligence    Int                       @default(10)
+  attributePoints Int                       @default(0)
+  gold            Int                       @default(50)
+  createdAt       DateTime                  @default(now())
+  updatedAt       DateTime                  @updatedAt
+
+  // Existing relations
   inventory       InventoryItem[]
   quests          QuestProgress[]
+
+  // Quest Engine V1.0 relations
+  playerQuests       PlayerQuest[]
+  objectiveProgress  PlayerObjectiveProgress[]
+  questDiscoveries   QuestDiscovery[]
+  rewardClaims       QuestRewardClaim[]
+  partyMemberships   PartyQuestMember[]
+  storyFlags         PlayerStoryFlag[]
+  auditLogs          QuestAuditLog[]
 }
 
 model InventoryItem {
@@ -52,8 +67,11 @@ model InventoryItem {
   equipped    Boolean   @default(false)
   slot        String?
   createdAt   DateTime  @default(now())
+
+  @@index([characterId, itemId])
 }
 
+// Legacy table preserved for backward compatibility
 model QuestProgress {
   id          String    @id @default(cuid())
   characterId String
@@ -64,4 +82,316 @@ model QuestProgress {
   updatedAt   DateTime  @updatedAt
 
   @@unique([characterId, questId])
+}
+
+// ============================================================================
+// STORY BIBLE & QUEST ENGINE V1.0 MODELS
+// ============================================================================
+
+enum QuestType {
+  MAIN
+  SIDE
+  HUNTING
+  COLLECTION
+  EXPLORATION
+  PUZZLE
+  DUNGEON
+  HIDDEN
+  DAILY
+  WEEKLY
+  WORLD_EVENT
+  GUILD
+}
+
+enum ObjectiveType {
+  TALK_TO_NPC
+  KILL_MONSTER
+  COLLECT_ITEM
+  INTERACT_OBJECT
+  EXPLORE_AREA
+  DISCOVER_LOCATION
+  DEFEAT_BOSS
+  DELIVER_ITEM
+  SOLVE_PUZZLE
+  CRAFT_ITEM
+  ACTIVATE_MECHANISM
+  SURVIVE_DURATION
+  PARTY_OBJECTIVE
+  CHOOSE_BRANCH
+}
+
+enum PlayerQuestStatus {
+  DISCOVERED
+  ACTIVE
+  READY_TO_TURN_IN
+  COMPLETED
+  FAILED
+  ABANDONED
+}
+
+enum DiscoveryMethod {
+  NPC_DIALOGUE
+  ANCIENT_BOOK
+  HIDDEN_NOTE
+  ENVIRONMENTAL_OBJECT
+  SECRET_CAVE
+  RUINS
+  STATUE
+  MONUMENT
+  ENVIRONMENTAL_PUZZLE
+  TIME_EVENT
+  WEATHER_EVENT
+  RARE_ENCOUNTER
+  SPECIAL_ITEM
+  QUEST_CHAIN
+}
+
+model QuestChain {
+  id          String            @id @default(cuid())
+  code        String            @unique
+  title       String
+  description String
+  chapter     Int?
+  isMainStory Boolean           @default(false)
+  regionId    String
+  createdAt   DateTime          @default(now())
+  quests      QuestDefinition[]
+
+  @@index([regionId, isMainStory])
+}
+
+model QuestDefinition {
+  id               String             @id @default(cuid())
+  code             String             @unique
+  title            String
+  description      String
+  storyText        String
+  type             QuestType
+  regionId         String
+  recommendedLevel Int                @default(1)
+  isHidden         Boolean            @default(false)
+  isRepeatable     Boolean            @default(false)
+  partyEligible    Boolean            @default(false)
+  minPartySize     Int                @default(1)
+  maxPartySize     Int                @default(5)
+  discoveryMethod  DiscoveryMethod    @default(NPC_DIALOGUE)
+  discoveryConfig  Json               @default("{}")
+  giverNpcId       String?
+  turnInNpcId      String?
+  nextQuestCode    String?
+  abandonable      Boolean            @default(true)
+  chainId          String?
+  chain            QuestChain?        @relation(fields: [chainId], references: [id], onDelete: SetNull)
+  chainOrder       Int?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  objectives       QuestObjective[]
+  requirements     QuestRequirement[]
+  rewards          QuestReward[]
+  choices          QuestChoice[]
+  playerQuests     PlayerQuest[]
+  discoveries      QuestDiscovery[]
+  rewardClaims     QuestRewardClaim[]
+  partyQuests      PartyQuest[]
+
+  @@index([regionId, type])
+  @@index([chainId, chainOrder])
+}
+
+model QuestObjective {
+  id                String                    @id @default(cuid())
+  questId           String
+  quest             QuestDefinition           @relation(fields: [questId], references: [id], onDelete: Cascade)
+  code              String
+  orderIndex        Int                       @default(0)
+  type              ObjectiveType
+  description       String
+  targetId          String
+  requiredCount     Int                       @default(1)
+  isOptional        Boolean                   @default(false)
+  isParallel        Boolean                   @default(false)
+  dependsOnCode     String?
+  conditionConfig   Json                      @default("{}")
+  branchGroup       String?
+
+  playerProgress    PlayerObjectiveProgress[]
+
+  @@unique([questId, code])
+  @@index([questId, orderIndex])
+}
+
+model QuestRequirement {
+  id              String          @id @default(cuid())
+  questId         String
+  quest           QuestDefinition @relation(fields: [questId], references: [id], onDelete: Cascade)
+  requirementType String          // LEVEL, PREREQ_QUEST, STORY_FLAG, ITEM_OWNED, REGION_DISCOVERED, TIME_OF_DAY, WEATHER, REPUTATION
+  requirementKey  String
+  requirementVal  Json            @default("{}")
+
+  @@index([questId])
+}
+
+model QuestReward {
+  id             String          @id @default(cuid())
+  questId        String
+  quest          QuestDefinition @relation(fields: [questId], references: [id], onDelete: Cascade)
+  branchChoiceId String?         // Null = base reward; non-null = exclusive to chosen branch
+  exp            Int             @default(0)
+  gold           Int             @default(0)
+  items          Json            @default("[]") // Array<{ itemId: string; quantity: number }>
+  storyFlags     Json            @default("[]") // Array<{ key: string; value: unknown }>
+  reputation     Json            @default("{}") // Record<npcOrFactionId, number>
+  unlockRegionId String?
+  isProvisional  Boolean         @default(false)
+
+  @@index([questId, branchChoiceId])
+}
+
+model QuestChoice {
+  id                   String          @id @default(cuid())
+  questId              String
+  quest                QuestDefinition @relation(fields: [questId], references: [id], onDelete: Cascade)
+  choiceCode           String
+  label                String
+  consequenceText      String
+  exclusiveGroup       String
+  setsStoryFlags       Json            @default("{}")
+  nextQuestCode        String?
+  reputationDelta      Json            @default("{}")
+
+  @@unique([questId, choiceCode])
+}
+
+model PlayerQuest {
+  id               String                    @id @default(cuid())
+  characterId      String
+  character        Character                 @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  questId          String
+  quest            QuestDefinition           @relation(fields: [questId], references: [id], onDelete: Cascade)
+  status           PlayerQuestStatus         @default(ACTIVE)
+  chosenBranchCode String?
+  acceptedAt       DateTime                  @default(now())
+  completedAt      DateTime?
+  updatedAt        DateTime                  @updatedAt
+  resetWindowKey   String?                   // For DAILY / WEEKLY repeatability
+
+  objectives       PlayerObjectiveProgress[]
+
+  @@unique([characterId, questId])
+  @@index([characterId, status])
+}
+
+model PlayerObjectiveProgress {
+  id            String         @id @default(cuid())
+  characterId   String
+  character     Character      @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  playerQuestId String
+  playerQuest   PlayerQuest    @relation(fields: [playerQuestId], references: [id], onDelete: Cascade)
+  objectiveId   String
+  objective     QuestObjective @relation(fields: [objectiveId], references: [id], onDelete: Cascade)
+  currentCount  Int            @default(0)
+  isCompleted   Boolean        @default(false)
+  metadata      Json           @default("{}")
+  updatedAt     DateTime       @updatedAt
+
+  @@unique([playerQuestId, objectiveId])
+  @@index([characterId, isCompleted])
+}
+
+model QuestDiscovery {
+  id              String          @id @default(cuid())
+  characterId     String
+  character       Character       @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  questId         String
+  quest           QuestDefinition @relation(fields: [questId], references: [id], onDelete: Cascade)
+  discoverySource String
+  discoveredAt    DateTime        @default(now())
+  metadata        Json            @default("{}")
+
+  @@unique([characterId, questId])
+  @@index([characterId])
+}
+
+model QuestRewardClaim {
+  id               String          @id @default(cuid())
+  characterId      String
+  character        Character       @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  questId          String
+  quest            QuestDefinition @relation(fields: [questId], references: [id], onDelete: Cascade)
+  claimKey         String          // e.g. "once" or "daily:2026-12-29" — guarantees idempotent claiming
+  branchChoiceCode String?
+  rewardSnapshot   Json            @default("{}")
+  claimedAt        DateTime        @default(now())
+
+  @@unique([characterId, questId, claimKey])
+  @@index([characterId, claimedAt])
+}
+
+model PartyQuest {
+  id               String             @id @default(cuid())
+  partyId          String
+  questId          String
+  quest            QuestDefinition    @relation(fields: [questId], references: [id], onDelete: Cascade)
+  leaderCharId     String
+  status           PlayerQuestStatus  @default(ACTIVE)
+  sharedObjectives Json               @default("{}")
+  createdAt        DateTime           @default(now())
+  completedAt      DateTime?
+  updatedAt        DateTime           @updatedAt
+
+  members          PartyQuestMember[]
+
+  @@unique([partyId, questId])
+  @@index([partyId, status])
+}
+
+model PartyQuestMember {
+  id                String     @id @default(cuid())
+  partyQuestId      String
+  partyQuest        PartyQuest @relation(fields: [partyQuestId], references: [id], onDelete: Cascade)
+  characterId       String
+  character         Character  @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  joinedAt          DateTime   @default(now())
+  contributionScore Int        @default(0)
+  isEligible        Boolean    @default(true)
+  hasClaimedReward  Boolean    @default(false)
+  leftAt            DateTime?
+
+  @@unique([partyQuestId, characterId])
+  @@index([characterId])
+}
+
+model WorldState {
+  id          String   @id @default(cuid())
+  key         String   @unique // e.g. "global:clock", "global:weather", "event:eclipse_omen"
+  value       Json     @default("{}")
+  updatedAt   DateTime @updatedAt
+}
+
+model PlayerStoryFlag {
+  id          String    @id @default(cuid())
+  characterId String
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  flagKey     String
+  flagValue   Json      @default("true")
+  sourceQuest String?
+  setAt       DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([characterId, flagKey])
+  @@index([characterId])
+}
+
+model QuestAuditLog {
+  id          String    @id @default(cuid())
+  characterId String
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  eventType   String    // DISCOVER, ACCEPT, PROGRESS, CHOICE, COMPLETE, REWARD_CLAIM, REJECTED_FORGERY
+  questCode   String
+  payload     Json      @default("{}")
+  createdAt   DateTime  @default(now())
+
+  @@index([characterId, createdAt])
+  @@index([eventType, createdAt])
 }

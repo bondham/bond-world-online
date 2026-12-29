@@ -1,10 +1,15 @@
 import {
+  ALL_STORY_QUESTS,
   BLACKSMITH_RECIPES,
+  EXPLORATION_DISCOVERY_POINTS,
   ITEMS_BY_ID,
+  MAIN_QUEST_CHAINS,
   MERCHANT_SHOP_ITEMS,
   PLANNED_WORLD_REGIONS,
   QUEST_CATALOG,
   RARITY_COLORS,
+  STORY_LORE_ENTRIES,
+  STORY_REGIONS,
   TILE_SIZE,
   type ChatMessage,
   type EquipmentSlot,
@@ -102,6 +107,7 @@ export class HudController {
   private actions: HudActions;
   private activePanel: HudPanel = null;
   private characterTab: 'status' | 'equipment' = 'status';
+  private questTab: 'active' | 'chronicles' | 'history' | 'lore' = 'active';
   private selectedInvUid: string | null = null;
   private activeDialogue: { interactable: WorldInteractable; page: number } | null = null;
   private latestPlayer: PlayerState | null = null;
@@ -143,6 +149,7 @@ export class HudController {
   private hpPotionQtyEl!: HTMLElement;
   private mpPotionQtyEl!: HTMLElement;
   private entryOverlayEl!: HTMLElement;
+  private questTrackerEl!: HTMLElement;
 
   constructor(root: HTMLElement, actions: HudActions) {
     this.root = root;
@@ -195,6 +202,9 @@ export class HudController {
         <canvas id="minimap-canvas" width="166" height="116"></canvas>
         <div class="hud-coords" id="hud-coords">พิกัด X: 16  Y: 15</div>
       </div>
+
+      <!-- Compact Active Quest Tracker (Right Side, Unobtrusive) -->
+      <div class="hud-quest-tracker" id="hud-quest-tracker"></div>
 
       <!-- Bottom-Left Chat Window (PAGE 08) -->
       <div class="retro-panel hud-chat">
@@ -324,6 +334,7 @@ export class HudController {
     this.hpPotionQtyEl = this.root.querySelector('#qty-hp-pot')!;
     this.mpPotionQtyEl = this.root.querySelector('#qty-mp-pot')!;
     this.entryOverlayEl = this.root.querySelector('#hud-entry-overlay')!;
+    this.questTrackerEl = this.root.querySelector('#hud-quest-tracker')!;
 
     this.bindEvents();
     this.openEntryOverlay();
@@ -570,6 +581,7 @@ export class HudController {
     }
 
     this.drawMinimap();
+    this.renderQuestTracker(state);
 
     if (this.activePanel && this.activePanel !== 'settings') {
       const nextHash = this.computeModalHash();
@@ -579,12 +591,45 @@ export class HudController {
     }
   }
 
+  private renderQuestTracker(p: PlayerState): void {
+    const active = QUEST_CATALOG.filter((q) => {
+      const st = QuestSystem.getQuestState(p, q.id);
+      return st === 'in_progress' || st === 'completed';
+    }).slice(0, 2);
+
+    if (active.length === 0) {
+      this.questTrackerEl.innerHTML = `
+        <div class="tracker-header">📜 THE LOST CHRONICLES</div>
+        <div class="tracker-item">กด <b>[Q]</b> เปิดสมุดเควสต์ หรือคุยกับ NPC เพื่อเริ่มภารกิจ</div>
+      `;
+      return;
+    }
+
+    this.questTrackerEl.innerHTML = `
+      <div class="tracker-header">📜 เควสต์ที่กำลังติดตาม</div>
+      ${active
+        .map((q) => {
+          const st = QuestSystem.getQuestState(p, q.id);
+          const prog = QuestSystem.getQuestProgress(p, q.id);
+          const done = st === 'completed';
+          return `
+            <div class="tracker-item ${done ? 'ready' : ''}">
+              <div class="tracker-title">${done ? '★ ' : '◆ '}${q.title}</div>
+              <div class="tracker-prog">${done ? 'พร้อมรับรางวัล! กด [Q]' : `${q.objective.targetName}: ${prog}/${q.objective.required}`}</div>
+            </div>
+          `;
+        })
+        .join('')}
+    `;
+  }
+
   private computeModalHash(): string {
     if (!this.latestPlayer || !this.activePanel) return '';
     const p = this.latestPlayer;
     return JSON.stringify({
       panel: this.activePanel,
       tab: this.characterTab,
+      qtab: this.questTab,
       sel: this.selectedInvUid,
       name: p.name,
       lv: p.level,
@@ -947,42 +992,115 @@ export class HudController {
         btn.addEventListener('click', () => this.actions.onDropItem?.(btn.dataset.drop!));
       });
     } else if (this.activePanel === 'quests') {
-      const questRows = QUEST_CATALOG.map((q) => {
-        const qState = QuestSystem.getQuestState(p, q.id);
-        const progress = QuestSystem.getQuestProgress(p, q.id);
-        const rewardItem = q.rewardItemId ? ITEMS_BY_ID[q.rewardItemId]?.name : null;
-        let actionHtml = '';
-        if (qState === 'not_started') {
-          actionHtml = `<button class="retro-btn" data-accept-quest="${q.id}">รับเควสต์</button>`;
-        } else if (qState === 'in_progress') {
-          actionHtml = `<span style="color:#ffe38a">${progress}/${q.objective.required}</span>`;
-        } else if (qState === 'completed') {
-          actionHtml = `<button class="retro-btn" data-claim-quest="${q.id}" style="border-color:#6ef29c;color:#6ef29c">รับรางวัล!</button>`;
-        } else {
-          actionHtml = `<span style="color:#6ef29c">สำเร็จ ✓</span>`;
-        }
-
-        return `
-          <div class="region-row" style="flex-direction:column;align-items:stretch;gap:4px">
-            <div style="display:flex;justify-content:space-between;align-items:center">
-              <span style="color:#ffe9a8;font-weight:700">${q.title} <span style="color:#9cb0d1;font-size:10px">(แนะนำ Lv.${q.recommendedLevel})</span></span>
-              ${actionHtml}
+      const activeRows = QUEST_CATALOG.filter(
+        (q) => QuestSystem.getQuestState(p, q.id) !== 'claimed'
+      )
+        .map((q) => {
+          const qState = QuestSystem.getQuestState(p, q.id);
+          const progress = QuestSystem.getQuestProgress(p, q.id);
+          const rewardItem = q.rewardItemId ? ITEMS_BY_ID[q.rewardItemId]?.name : null;
+          let actionHtml = '';
+          if (qState === 'not_started') {
+            actionHtml = `<button class="retro-btn" data-accept-quest="${q.id}">รับเควสต์</button>`;
+          } else if (qState === 'in_progress') {
+            actionHtml = `<span style="color:#ffe38a">${progress}/${q.objective.required}</span>`;
+          } else if (qState === 'completed') {
+            actionHtml = `<button class="retro-btn" data-claim-quest="${q.id}" style="border-color:#6ef29c;color:#6ef29c">รับรางวัล!</button>`;
+          }
+          return `
+            <div class="region-row" style="flex-direction:column;align-items:stretch;gap:4px">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <span style="color:#ffe9a8;font-weight:700">${q.title} <span style="color:#9cb0d1;font-size:10px">(แนะนำ Lv.${q.recommendedLevel})</span></span>
+                ${actionHtml}
+              </div>
+              <div style="font-size:11px;color:#c2d1eb;line-height:1.45">${q.description}</div>
+              <div style="font-size:10px;color:#7ce8ff">รางวัล: +${q.rewardExp} EXP, +${q.rewardGold} G${rewardItem ? `, ${rewardItem}` : ''}</div>
             </div>
-            <div style="font-size:11px;color:#c2d1eb;line-height:1.45">${q.description}</div>
-            <div style="font-size:10px;color:#7ce8ff">รางวัล: +${q.rewardExp} EXP, +${q.rewardGold} G${rewardItem ? `, ${rewardItem}` : ''}</div>
+          `;
+        })
+        .join('');
+
+      const chroniclesRows = STORY_REGIONS.map((reg) => {
+        const chain = MAIN_QUEST_CHAINS.find((c) => c.chapter === reg.chapter);
+        const count = chain?.questCodes.length ?? 0;
+        const unlocked = p.discoveredZones.includes(reg.legacyZoneId);
+        return `
+          <div class="region-row ${unlocked ? 'current' : ''}" style="flex-direction:column;align-items:stretch;gap:3px">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <span style="color:#ffe9a8;font-weight:700">${reg.titleTh} — ${reg.mainStoryTitle}</span>
+              <span style="font-size:10px;color:${unlocked ? '#6ef29c' : '#9cb0d1'}">Lv.${reg.recommendedLevel[0]}–${reg.recommendedLevel[1]} · ${count} เควสต์</span>
+            </div>
+            <div style="font-size:10px;color:#7ce8ff">คริสตัล: ${reg.crystalName} · บอสประจำบท: ${reg.bossName}</div>
           </div>
         `;
       }).join('');
 
+      const historyList = QUEST_CATALOG.filter(
+        (q) => QuestSystem.getQuestState(p, q.id) === 'claimed'
+      );
+      const historyRows =
+        historyList.length === 0
+          ? `<div class="region-row" style="color:#9cb0d1">ยังไม่มีเควสต์ที่สำเร็จสมบูรณ์ — เริ่มรับเควสต์ในแท็บแรกได้เลย!</div>`
+          : historyList
+              .map(
+                (q) => `
+                <div class="region-row">
+                  <span style="color:#6ef29c">✓ ${q.title}</span>
+                  <span style="font-size:10px;color:#ffe38a">+${q.rewardExp} EXP · +${q.rewardGold} G</span>
+                </div>
+              `
+              )
+              .join('');
+
+      const loreRows = [
+        ...STORY_LORE_ENTRIES.map(
+          (l) => `
+            <div class="region-row" style="flex-direction:column;align-items:stretch;gap:3px">
+              <div style="color:#ffe9a8;font-weight:700">📖 บทที่ ${l.chapter}: ${l.title}</div>
+              <div style="font-size:11px;color:#c2d1eb;line-height:1.45">${l.summary}</div>
+            </div>
+          `
+        ),
+        ...EXPLORATION_DISCOVERY_POINTS.slice(0, 4).map(
+          (d) => `
+            <div class="region-row" style="flex-direction:column;align-items:stretch;gap:3px;border-color:#5a468c">
+              <div style="color:#d59bff;font-weight:700">✦ เบาะแสปริศนา: ${d.name}</div>
+              <div style="font-size:10px;color:#c2d1eb">${d.clueText}</div>
+            </div>
+          `
+        ),
+      ].join('');
+
+      const bodyHtml =
+        this.questTab === 'active'
+          ? activeRows || `<div class="region-row" style="color:#6ef29c">คุณทำเควสต์พื้นที่นี้ครบหมดแล้ว!</div>`
+          : this.questTab === 'chronicles'
+            ? chroniclesRows
+            : this.questTab === 'history'
+              ? historyRows
+              : loreRows;
+
       this.modalEl.innerHTML = `
         <div class="modal-header">
-          <span>กระดานเควสต์ & ภารกิจ</span>
+          <span>สมุดเควสต์ & THE LOST CHRONICLES (${ALL_STORY_QUESTS.length} เควสต์)</span>
           <button class="modal-close" id="modal-close-btn">X</button>
         </div>
         ${divider}
-        <div class="region-list">${questRows}</div>
+        <div class="modal-tabs" style="flex-wrap:wrap">
+          <button class="retro-btn ${this.questTab === 'active' ? 'active-tab' : ''}" data-quest-tab="active">เควสต์กำลังทำ</button>
+          <button class="retro-btn ${this.questTab === 'chronicles' ? 'active-tab' : ''}" data-quest-tab="chronicles">ตำนาน 6 บท</button>
+          <button class="retro-btn ${this.questTab === 'history' ? 'active-tab' : ''}" data-quest-tab="history">ประวัติ (${historyList.length})</button>
+          <button class="retro-btn ${this.questTab === 'lore' ? 'active-tab' : ''}" data-quest-tab="lore">บันทึกตำนาน</button>
+        </div>
+        <div class="region-list">${bodyHtml}</div>
       `;
 
+      this.modalEl.querySelectorAll<HTMLButtonElement>('[data-quest-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.questTab = btn.dataset.questTab as 'active' | 'chronicles' | 'history' | 'lore';
+          this.renderActiveModal();
+        });
+      });
       this.modalEl.querySelectorAll<HTMLButtonElement>('[data-accept-quest]').forEach((btn) => {
         btn.addEventListener('click', () => this.actions.onAcceptQuest?.(btn.dataset.acceptQuest!));
       });
