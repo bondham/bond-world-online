@@ -1,0 +1,1201 @@
+import {
+  BLACKSMITH_RECIPES,
+  ITEMS_BY_ID,
+  MERCHANT_SHOP_ITEMS,
+  PLANNED_WORLD_REGIONS,
+  QUEST_CATALOG,
+  RARITY_COLORS,
+  TILE_SIZE,
+  type ChatMessage,
+  type EquipmentSlot,
+  type ItemDefinition,
+  type ItemRarity,
+  type PlayerState,
+  type WorldInteractable,
+} from '@bond-world/shared';
+import type { ActiveBossHudInfo, TargetHudInfo } from '../scenes/WorldScene';
+import type { EmoteType } from '../entities/Player';
+import { TILE_MINIMAP_COLORS, type BuiltWorldMap } from '../systems/MapBuilder';
+import { QuestSystem } from '../systems/QuestSystem';
+
+function getItemIconUrl(def: ItemDefinition): string {
+  if (def.category === 'weapon') return `/assets/items/weapons/${def.id}.png`;
+  if (
+    def.category === 'armor' ||
+    def.category === 'helmet' ||
+    def.category === 'boots' ||
+    def.category === 'accessory'
+  ) {
+    return `/assets/items/armor/${def.id}.png`;
+  }
+  return `/assets/items/potions/${def.id}.png`;
+}
+
+const SLOT_LABELS_TH: Record<EquipmentSlot, string> = {
+  weapon: 'อาวุธ',
+  armor: 'ชุดเกราะ',
+  helmet: 'หมวก',
+  boots: 'รองเท้า',
+  accessory: 'เครื่องประดับ',
+};
+
+const RARITY_LABELS_TH: Record<ItemRarity, string> = {
+  common: 'ทั่วไป',
+  uncommon: 'ไม่ธรรมดา',
+  rare: 'หายาก',
+  epic: 'มหากาพย์',
+  legendary: 'ตำนาน',
+};
+
+const ROLE_LABELS_TH: Record<string, string> = {
+  'Quest Giver': 'ผู้มอบเควสต์',
+  'Town Guide': 'ผู้นำทาง',
+  Healer: 'นักบวชรักษา',
+  Blacksmith: 'ช่างตีเหล็ก',
+  Merchant: 'แม่ค้า',
+  Banker: 'นายธนาคาร',
+};
+
+export type HudPanel =
+  | 'inventory'
+  | 'character'
+  | 'map'
+  | 'skills'
+  | 'quests'
+  | 'shop'
+  | 'blacksmith'
+  | 'bank'
+  | 'party'
+  | 'settings'
+  | null;
+
+export interface HudActions {
+  onAttack: () => void;
+  onInteract: () => void;
+  onToggleSit: () => void;
+  onTriggerEmote: (emote: EmoteType) => void;
+  onToggleMute: () => boolean;
+  onSetVolume: (vol: number) => void;
+  onSetCameraZoom: (zoom: number) => void;
+  onRenameHero: (name: string) => void;
+  onSendChat: (text: string) => void;
+  onUseQuickSlot?: (slot: number) => void;
+  onUseItem?: (uid: string) => void;
+  onEquipItem?: (uid: string) => void;
+  onUnequipSlot?: (slot: EquipmentSlot) => void;
+  onDropItem?: (uid: string) => void;
+  onSortInventory?: () => void;
+  onSpendAttribute?: (attr: 'strength' | 'agility' | 'intelligence') => void;
+  onAcceptQuest?: (questId: string) => void;
+  onClaimQuest?: (questId: string) => void;
+  onBuyItem?: (itemId: string) => void;
+  onSellItem?: (uid: string) => void;
+  onCraftRecipe?: (recipeId: string) => void;
+  onDepositBank?: (uid: string) => void;
+  onWithdrawBank?: (uid: string) => void;
+  onFastTravel?: (regionId: string) => void;
+  onDialogueClosed: () => void;
+}
+
+export class HudController {
+  private root: HTMLElement;
+  private actions: HudActions;
+  private activePanel: HudPanel = null;
+  private characterTab: 'status' | 'equipment' = 'status';
+  private selectedInvUid: string | null = null;
+  private activeDialogue: { interactable: WorldInteractable; page: number } | null = null;
+  private latestPlayer: PlayerState | null = null;
+  private latestZone = { name: 'เมืองบอนด์เฮเวน', code: 'พื้นที่ 01', safe: true };
+  private worldMap: BuiltWorldMap | null = null;
+  private minimapBaseCanvas: HTMLCanvasElement | null = null;
+  private monsterBlips: Array<{ x: number; y: number; isBoss?: boolean }> = [];
+  private lastModalHash = '';
+  private currentVolume = 0.22;
+  private currentZoom = 1.5;
+  private isMuted = false;
+
+  // DOM refs
+  private hpFill!: HTMLElement;
+  private hpText!: HTMLElement;
+  private mpFill!: HTMLElement;
+  private mpText!: HTMLElement;
+  private expFill!: HTMLElement;
+  private expText!: HTMLElement;
+  private levelBadge!: HTMLElement;
+  private playerNameEl!: HTMLElement;
+  private goldEl!: HTMLElement;
+  private zoneLabelEl!: HTMLElement;
+  private zoneBadgeEl!: HTMLElement;
+  private coordsEl!: HTMLElement;
+  private minimapCanvas!: HTMLCanvasElement;
+  private chatLogEl!: HTMLElement;
+  private chatInputEl!: HTMLInputElement;
+  private dialogueEl!: HTMLElement;
+  private modalEl!: HTMLElement;
+  private bossBarEl!: HTMLElement;
+  private toastStackEl!: HTMLElement;
+  private tooltipEl!: HTMLElement;
+  private emoteTrayEl!: HTMLElement;
+  private sitBtn!: HTMLButtonElement;
+  private hpPotionQtyEl!: HTMLElement;
+  private mpPotionQtyEl!: HTMLElement;
+
+  constructor(root: HTMLElement, actions: HudActions) {
+    this.root = root;
+    this.actions = actions;
+    this.renderShell();
+  }
+
+  private renderShell(): void {
+    const v = '?v=4';
+    this.root.innerHTML = `
+      <!-- Top-Left Player Card (PAGE 01) -->
+      <div class="retro-panel hud-player-card">
+        <div class="hud-portrait-wrap">
+          <img src="/assets/ui/icons/portrait_hero.png${v}" alt="รูปตัวละคร" />
+          <div class="hud-level-badge" id="hud-level">Lv.1</div>
+        </div>
+        <div class="hud-bars">
+          <div class="hud-name-row">
+            <span id="hud-name">Bond</span>
+            <span class="hud-gold"><img src="/assets/ui/icons/gold_coin.png${v}" class="gold-coin-icon" alt="G" /><span id="hud-gold">50 G</span></span>
+          </div>
+          <div class="bar-row bar-hp">
+            <div class="bar-fill" id="hud-hp-fill" style="width:100%"></div>
+            <div class="bar-text" id="hud-hp-text">HP 100 / 100</div>
+          </div>
+          <div class="bar-row bar-mp">
+            <div class="bar-fill" id="hud-mp-fill" style="width:100%"></div>
+            <div class="bar-text" id="hud-mp-text">MP 50 / 50</div>
+          </div>
+          <div class="bar-row bar-exp">
+            <div class="bar-fill" id="hud-exp-fill" style="width:0%"></div>
+            <div class="bar-text" id="hud-exp-text">EXP 0 / 100</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Top-Center Boss / Target Health Bar -->
+      <div class="retro-panel hud-boss-bar hidden" id="hud-boss-bar"></div>
+
+      <!-- Toast Notifications Stack (PAGE 14) -->
+      <div class="hud-toast-stack" id="hud-toast-stack"></div>
+
+      <!-- Top-Right Mini-map (PAGE 06) -->
+      <div class="retro-panel hud-minimap-card">
+        <div class="hud-zone-header">
+          <span id="hud-zone-label">พื้นที่ 01: เมืองบอนด์เฮเวน</span>
+          <span class="zone-badge safe" id="hud-zone-badge">ปลอดภัย</span>
+        </div>
+        <canvas id="minimap-canvas" width="166" height="116"></canvas>
+        <div class="hud-coords" id="hud-coords">พิกัด X: 16  Y: 15</div>
+      </div>
+
+      <!-- Bottom-Left Chat Window (PAGE 08) -->
+      <div class="retro-panel hud-chat">
+        <div class="chat-log" id="hud-chat-log"></div>
+        <form class="chat-form" id="hud-chat-form">
+          <input
+            type="text"
+            class="chat-input"
+            id="hud-chat-input"
+            placeholder="กด [Enter] เพื่อพิมพ์แชท..."
+            maxlength="120"
+            autocomplete="off"
+          />
+        </form>
+      </div>
+
+      <!-- RO Emote Tray -->
+      <div class="retro-panel hud-emote-tray hidden" id="hud-emote-tray">
+        <button class="emote-btn" data-emote="hi">ทักทาย!</button>
+        <button class="emote-btn" data-emote="heart">♥ รักเลย</button>
+        <button class="emote-btn" data-emote="cheer">★ เย่!</button>
+        <button class="emote-btn" data-emote="alert">! ตกใจ</button>
+        <button class="emote-btn" data-emote="sweat">💦 เหงื่อตก</button>
+      </div>
+
+      <!-- Bottom-Center Dimensional Action Bar (PAGE 05) -->
+      <div class="retro-panel hud-action-bar">
+        <button class="action-btn" data-action="attack" title="โจมตีด้วยดาบ (Space / คลิกมอนสเตอร์)">
+          <span class="action-key">SPC</span>
+          <img src="/assets/ui/icons/ui_slash.png${v}" class="action-icon" alt="โจมตี" />
+          <span>โจมตี</span>
+        </button>
+        <button class="action-btn" data-action="interact" title="พูดคุย NPC / เปิดหีบ / เก็บของ (E / คลิก)">
+          <span class="action-key">E</span>
+          <img src="/assets/ui/icons/ui_talk.png${v}" class="action-icon" alt="คุย" />
+          <span>คุย/เก็บ</span>
+        </button>
+        <button class="action-btn" id="hud-sit-btn" data-action="sit" title="นั่งพักฟื้นฟู HP/MP เร็วขึ้น (Insert)">
+          <span class="action-key">INS</span>
+          <img src="/assets/ui/icons/ui_sit.png${v}" class="action-icon" alt="นั่งพัก" />
+          <span>นั่งพัก</span>
+        </button>
+        <button class="action-btn" id="hud-emote-toggle" title="แสดงท่าทางและอารมณ์">
+          <img src="/assets/ui/icons/ui_emote.png${v}" class="action-icon" alt="อารมณ์" />
+          <span>อารมณ์</span>
+        </button>
+        <button class="action-btn" data-action="quick-1" title="ดื่มยาเพิ่มเลือด (ปุ่ม 1)">
+          <span class="action-qty" id="qty-hp-pot">5</span>
+          <span class="action-key">1</span>
+          <img src="/assets/items/potions/hp_potion_small.png${v}" class="action-icon" alt="ยาเลือด" />
+          <span>ยาเลือด</span>
+        </button>
+        <button class="action-btn" data-action="quick-2" title="ดื่มยาเพิ่มมานา (ปุ่ม 2)">
+          <span class="action-qty" id="qty-mp-pot">3</span>
+          <span class="action-key">2</span>
+          <img src="/assets/items/potions/mp_potion_small.png${v}" class="action-icon" alt="ยามานา" />
+          <span>ยามานา</span>
+        </button>
+        <button class="action-btn" data-panel="quests" title="กระดานเควสต์ (Q)">
+          <span class="action-key">Q</span>
+          <img src="/assets/ui/icons/ui_quest.png${v}" class="action-icon" alt="เควสต์" />
+          <span>เควสต์</span>
+        </button>
+        <button class="action-btn" data-panel="inventory" title="กระเป๋าเก็บของ (I)">
+          <span class="action-key">I</span>
+          <img src="/assets/ui/icons/ui_bag.png${v}" class="action-icon" alt="กระเป๋า" />
+          <span>กระเป๋า</span>
+        </button>
+        <button class="action-btn" data-panel="character" title="สถานะ & อุปกรณ์ (C)">
+          <span class="action-key">C</span>
+          <img src="/assets/ui/icons/ui_stats.png${v}" class="action-icon" alt="สถานะ" />
+          <span>สถานะ</span>
+        </button>
+        <button class="action-btn" data-panel="map" title="แผนที่โลก (M)">
+          <span class="action-key">M</span>
+          <img src="/assets/ui/icons/ui_map.png${v}" class="action-icon" alt="แผนที่" />
+          <span>แผนที่</span>
+        </button>
+        <button class="action-btn" data-panel="party" title="หน้าต่างปาร์ตี้ (P)">
+          <span class="action-key">P</span>
+          <img src="/assets/ui/icons/ui_party.png${v}" class="action-icon" alt="ปาร์ตี้" />
+          <span>ปาร์ตี้</span>
+        </button>
+        <button class="action-btn" data-panel="settings" title="ตั้งค่าระบบและตัวละคร">
+          <img src="/assets/ui/icons/ui_settings.png${v}" class="action-icon" alt="ตั้งค่า" />
+          <span>ตั้งค่า</span>
+        </button>
+      </div>
+
+      <!-- Dialogue Box (PAGE 10) -->
+      <div class="retro-panel hud-dialogue hidden" id="hud-dialogue"></div>
+
+      <!-- Modal Container -->
+      <div class="retro-panel hud-modal hidden" id="hud-modal"></div>
+
+      <!-- Floating Hover Item Tooltip (PAGE 14) -->
+      <div class="hud-tooltip hidden" id="hud-tooltip"></div>
+    `;
+
+    this.hpFill = this.root.querySelector('#hud-hp-fill')!;
+    this.hpText = this.root.querySelector('#hud-hp-text')!;
+    this.mpFill = this.root.querySelector('#hud-mp-fill')!;
+    this.mpText = this.root.querySelector('#hud-mp-text')!;
+    this.expFill = this.root.querySelector('#hud-exp-fill')!;
+    this.expText = this.root.querySelector('#hud-exp-text')!;
+    this.levelBadge = this.root.querySelector('#hud-level')!;
+    this.playerNameEl = this.root.querySelector('#hud-name')!;
+    this.goldEl = this.root.querySelector('#hud-gold')!;
+    this.zoneLabelEl = this.root.querySelector('#hud-zone-label')!;
+    this.zoneBadgeEl = this.root.querySelector('#hud-zone-badge')!;
+    this.coordsEl = this.root.querySelector('#hud-coords')!;
+    this.minimapCanvas = this.root.querySelector('#minimap-canvas')!;
+    this.chatLogEl = this.root.querySelector('#hud-chat-log')!;
+    this.chatInputEl = this.root.querySelector('#hud-chat-input')!;
+    this.dialogueEl = this.root.querySelector('#hud-dialogue')!;
+    this.modalEl = this.root.querySelector('#hud-modal')!;
+    this.bossBarEl = this.root.querySelector('#hud-boss-bar')!;
+    this.toastStackEl = this.root.querySelector('#hud-toast-stack')!;
+    this.tooltipEl = this.root.querySelector('#hud-tooltip')!;
+    this.emoteTrayEl = this.root.querySelector('#hud-emote-tray')!;
+    this.sitBtn = this.root.querySelector('#hud-sit-btn')!;
+    this.hpPotionQtyEl = this.root.querySelector('#qty-hp-pot')!;
+    this.mpPotionQtyEl = this.root.querySelector('#qty-mp-pot')!;
+
+    this.bindEvents();
+  }
+
+  private bindEvents(): void {
+    this.root.querySelectorAll<HTMLButtonElement>('[data-action]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const action = btn.dataset.action;
+        if (action === 'attack') this.actions.onAttack();
+        if (action === 'interact') this.actions.onInteract();
+        if (action === 'sit') this.actions.onToggleSit();
+        if (action === 'quick-1') this.actions.onUseQuickSlot?.(1);
+        if (action === 'quick-2') this.actions.onUseQuickSlot?.(2);
+      });
+    });
+
+    this.root.querySelector('#hud-emote-toggle')?.addEventListener('click', () => {
+      this.emoteTrayEl.classList.toggle('hidden');
+    });
+
+    this.root.querySelectorAll<HTMLButtonElement>('[data-emote]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.actions.onTriggerEmote(btn.dataset.emote as EmoteType);
+        this.emoteTrayEl.classList.add('hidden');
+      });
+    });
+
+    this.root.querySelectorAll<HTMLButtonElement>('[data-panel]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const panel = btn.dataset.panel as Exclude<HudPanel, null>;
+        this.togglePanel(panel);
+      });
+    });
+
+    const chatForm = this.root.querySelector('#hud-chat-form') as HTMLFormElement;
+    chatForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = this.chatInputEl.value.trim();
+      if (text) {
+        this.actions.onSendChat(text);
+        this.chatInputEl.value = '';
+      }
+      this.chatInputEl.blur();
+    });
+
+    this.chatInputEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        this.chatInputEl.blur();
+      }
+    });
+  }
+
+  public showToast(text: string, variant: 'default' | 'loot' | 'quest' = 'default'): void {
+    const el = document.createElement('div');
+    el.className = `hud-toast ${variant}`;
+    el.textContent = text;
+    this.toastStackEl.appendChild(el);
+    while (this.toastStackEl.children.length > 3) {
+      this.toastStackEl.removeChild(this.toastStackEl.firstChild!);
+    }
+    window.setTimeout(() => {
+      el.remove();
+    }, 2800);
+  }
+
+  public focusChat(): void {
+    this.chatInputEl.focus();
+  }
+
+  public setWorldMap(map: BuiltWorldMap): void {
+    this.worldMap = map;
+    const base = document.createElement('canvas');
+    base.width = map.width;
+    base.height = map.height;
+    const ctx = base.getContext('2d')!;
+    for (let y = 0; y < map.height; y++) {
+      for (let x = 0; x < map.width; x++) {
+        ctx.fillStyle = TILE_MINIMAP_COLORS[map.tiles[y][x]] ?? '#4f8f45';
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+    this.minimapBaseCanvas = base;
+    this.drawMinimap();
+  }
+
+  public updatePlayer(
+    state: PlayerState,
+    zoneName: string,
+    zoneCode: string,
+    safeZone: boolean,
+    monsterBlips: Array<{ x: number; y: number; isBoss?: boolean }> = [],
+    activeBoss: ActiveBossHudInfo | null = null,
+    selectedTarget: TargetHudInfo | null = null,
+    isSitting = false
+  ): void {
+    this.latestPlayer = state;
+    this.latestZone = { name: zoneName, code: zoneCode, safe: safeZone };
+    this.monsterBlips = monsterBlips;
+
+    this.sitBtn.classList.toggle('active', isSitting);
+
+    this.playerNameEl.textContent = state.name;
+    this.levelBadge.textContent = `Lv.${state.level}`;
+    this.goldEl.textContent = `${state.gold} G`;
+
+    const hpPct = Math.max(0, Math.min(100, (state.hp / state.stats.maxHp) * 100));
+    const mpPct = Math.max(0, Math.min(100, (state.mp / state.stats.maxMp) * 100));
+    const expPct = Math.max(0, Math.min(100, (state.exp / state.expToNext) * 100));
+
+    this.hpFill.style.width = `${hpPct}%`;
+    this.hpText.textContent = `HP ${state.hp} / ${state.stats.maxHp}`;
+    this.mpFill.style.width = `${mpPct}%`;
+    this.mpText.textContent = `MP ${state.mp} / ${state.stats.maxMp}`;
+    this.expFill.style.width = `${expPct}%`;
+    this.expText.textContent = `EXP ${state.exp} / ${state.expToNext}`;
+
+    this.zoneLabelEl.textContent = `${zoneCode}: ${zoneName}`;
+    this.zoneBadgeEl.textContent = safeZone ? 'ปลอดภัย' : 'ต่อสู้';
+    this.zoneBadgeEl.className = `zone-badge ${safeZone ? 'safe' : 'combat'}`;
+
+    const tx = Math.floor(state.x / TILE_SIZE);
+    const ty = Math.floor(state.y / TILE_SIZE);
+    this.coordsEl.textContent = `พิกัด X: ${tx}  Y: ${ty}`;
+
+    const hpPotCount = state.inventory
+      .filter((i) => i.itemId === 'hp_potion_small')
+      .reduce((acc, i) => acc + i.quantity, 0);
+    const mpPotCount = state.inventory
+      .filter((i) => i.itemId === 'mp_potion_small')
+      .reduce((acc, i) => acc + i.quantity, 0);
+    this.hpPotionQtyEl.textContent = String(hpPotCount);
+    this.mpPotionQtyEl.textContent = String(mpPotCount);
+
+    if (activeBoss) {
+      const pct = Math.max(0, Math.min(100, (activeBoss.hp / activeBoss.maxHp) * 100));
+      this.bossBarEl.classList.remove('hidden');
+      this.bossBarEl.innerHTML = `
+        <div class="boss-title">
+          <span>${activeBoss.isBoss ? '★ บอส' : '◆ มินิบอส'}: ${activeBoss.name}</span>
+          <span>Lv.${activeBoss.level}</span>
+        </div>
+        <div class="boss-bar-track">
+          <div class="boss-bar-fill ${activeBoss.isBoss ? '' : 'miniboss'}" style="width:${pct}%"></div>
+          <div class="bar-text">${activeBoss.hp} / ${activeBoss.maxHp}</div>
+        </div>
+      `;
+    } else if (selectedTarget) {
+      const pct = Math.max(0, Math.min(100, (selectedTarget.hp / selectedTarget.maxHp) * 100));
+      this.bossBarEl.classList.remove('hidden');
+      this.bossBarEl.innerHTML = `
+        <div class="boss-title">
+          <span>⚔ เป้าหมาย: ${selectedTarget.name}</span>
+          <span>Lv.${selectedTarget.level}</span>
+        </div>
+        <div class="boss-bar-track">
+          <div class="boss-bar-fill" style="width:${pct}%"></div>
+          <div class="bar-text">${selectedTarget.hp} / ${selectedTarget.maxHp}</div>
+        </div>
+      `;
+    } else {
+      this.bossBarEl.classList.add('hidden');
+    }
+
+    this.drawMinimap();
+
+    if (this.activePanel && this.activePanel !== 'settings') {
+      const nextHash = this.computeModalHash();
+      if (nextHash !== this.lastModalHash) {
+        this.renderActiveModal();
+      }
+    }
+  }
+
+  private computeModalHash(): string {
+    if (!this.latestPlayer || !this.activePanel) return '';
+    const p = this.latestPlayer;
+    return JSON.stringify({
+      panel: this.activePanel,
+      tab: this.characterTab,
+      sel: this.selectedInvUid,
+      name: p.name,
+      lv: p.level,
+      hp: p.hp,
+      mp: p.mp,
+      gold: p.gold,
+      ap: p.attributePoints,
+      attrs: p.attributes,
+      stats: p.stats,
+      eq: p.equipment,
+      inv: p.inventory,
+      bank: p.bank,
+      quests: p.quests,
+      zones: p.discoveredZones,
+      zone: this.latestZone.code,
+    });
+  }
+
+  private drawMinimap(): void {
+    if (!this.worldMap || !this.minimapBaseCanvas) return;
+    const ctx = this.minimapCanvas.getContext('2d')!;
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, this.minimapCanvas.width, this.minimapCanvas.height);
+    ctx.drawImage(
+      this.minimapBaseCanvas,
+      0,
+      0,
+      this.minimapCanvas.width,
+      this.minimapCanvas.height
+    );
+
+    const worldW = this.worldMap.width * TILE_SIZE;
+    const worldH = this.worldMap.height * TILE_SIZE;
+
+    for (const mob of this.monsterBlips) {
+      const mx = (mob.x / worldW) * this.minimapCanvas.width;
+      const my = (mob.y / worldH) * this.minimapCanvas.height;
+      ctx.fillStyle = mob.isBoss ? '#d58cff' : '#ff4d5a';
+      const sz = mob.isBoss ? 4 : 2;
+      ctx.fillRect(mx - sz / 2, my - sz / 2, sz, sz);
+    }
+
+    if (this.latestPlayer) {
+      const px = (this.latestPlayer.x / worldW) * this.minimapCanvas.width;
+      const py = (this.latestPlayer.y / worldH) * this.minimapCanvas.height;
+      ctx.fillStyle = '#101522';
+      ctx.fillRect(px - 3, py - 3, 6, 6);
+      ctx.fillStyle = '#ffe94d';
+      ctx.fillRect(px - 2, py - 2, 4, 4);
+    }
+  }
+
+  public addChatMessage(msg: ChatMessage): void {
+    const line = document.createElement('div');
+    line.className = `chat-line ${msg.channel}`;
+    line.textContent = `[${msg.sender}] ${msg.text}`;
+    this.chatLogEl.appendChild(line);
+    while (this.chatLogEl.children.length > 45) {
+      this.chatLogEl.removeChild(this.chatLogEl.firstChild!);
+    }
+    this.chatLogEl.scrollTop = this.chatLogEl.scrollHeight;
+
+    // Trigger dramatic toast notifications for key RPG milestones
+    if (msg.sender === 'เลเวลอัพ') {
+      this.showToast(`★ ${msg.text}`, 'default');
+    } else if (msg.channel === 'quest' && msg.text.includes('สำเร็จ')) {
+      this.showToast(`📜 ${msg.text}`, 'quest');
+    } else if (msg.sender === 'TREASURE' || msg.sender === 'ปราบบอสสำเร็จ') {
+      this.showToast(`✦ ${msg.text}`, 'loot');
+    }
+  }
+
+  public openDialogue(interactable: WorldInteractable): void {
+    this.activeDialogue = { interactable, page: 0 };
+    this.renderDialogue();
+  }
+
+  public advanceDialogue(): boolean {
+    if (!this.activeDialogue) return false;
+    if (
+      this.activeDialogue.page <
+      this.activeDialogue.interactable.dialogue.length - 1
+    ) {
+      this.activeDialogue.page += 1;
+      this.renderDialogue();
+    } else {
+      this.activeDialogue = null;
+      this.dialogueEl.classList.add('hidden');
+      this.actions.onDialogueClosed();
+    }
+    return true;
+  }
+
+  private renderDialogue(): void {
+    if (!this.activeDialogue) {
+      this.dialogueEl.classList.add('hidden');
+      return;
+    }
+    const { interactable, page } = this.activeDialogue;
+    const text = interactable.dialogue[page] ?? '';
+    const isLast = page >= interactable.dialogue.length - 1;
+    const roleTh = interactable.role ? ROLE_LABELS_TH[interactable.role] ?? interactable.role : '';
+    const roleTag = roleTh ? ` <${roleTh}>` : '';
+
+    this.dialogueEl.classList.remove('hidden');
+    this.dialogueEl.innerHTML = `
+      <div class="dialogue-speaker">${interactable.name}${roleTag}</div>
+      <img src="/assets/ui/panels/header_ornament.svg" class="modal-divider" alt="" />
+      <div class="dialogue-text">${text}</div>
+      <div class="dialogue-actions">
+        <button class="retro-btn" id="dialogue-next-btn">${isLast ? 'ปิด [E]' : 'ถัดไป ▶ [E]'}</button>
+      </div>
+    `;
+
+    this.dialogueEl
+      .querySelector('#dialogue-next-btn')!
+      .addEventListener('click', () => {
+        this.advanceDialogue();
+      });
+  }
+
+  public togglePanel(panel: Exclude<HudPanel, null>): void {
+    this.hideTooltip();
+    this.activePanel = this.activePanel === panel ? null : panel;
+    this.lastModalHash = '';
+    this.root.querySelectorAll<HTMLButtonElement>('[data-panel]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.panel === this.activePanel);
+    });
+    this.renderActiveModal();
+  }
+
+  public closeModal(): void {
+    this.hideTooltip();
+    this.activePanel = null;
+    this.lastModalHash = '';
+    this.root.querySelectorAll<HTMLButtonElement>('[data-panel]').forEach((btn) => {
+      btn.classList.remove('active');
+    });
+    this.modalEl.classList.add('hidden');
+  }
+
+  private showItemTooltip(def: ItemDefinition, e: MouseEvent): void {
+    const color = RARITY_COLORS[def.rarity];
+    const bonusLines: string[] = [];
+    if (def.bonuses) {
+      if (def.bonuses.attack) bonusLines.push(`+${def.bonuses.attack} พลังโจมตี`);
+      if (def.bonuses.defense) bonusLines.push(`+${def.bonuses.defense} พลังป้องกัน`);
+      if (def.bonuses.maxHp) bonusLines.push(`+${def.bonuses.maxHp} พลังชีวิตสูงสุด`);
+      if (def.bonuses.maxMp) bonusLines.push(`+${def.bonuses.maxMp} มานาสูงสุด`);
+      if (def.bonuses.speed) bonusLines.push(`+${def.bonuses.speed} ความเร็วเดิน`);
+      if (def.bonuses.critRate) bonusLines.push(`+${Math.round(def.bonuses.critRate * 100)}% คริติคอล`);
+      if (def.bonuses.strength) bonusLines.push(`+${def.bonuses.strength} STR`);
+      if (def.bonuses.agility) bonusLines.push(`+${def.bonuses.agility} AGI`);
+      if (def.bonuses.intelligence) bonusLines.push(`+${def.bonuses.intelligence} INT`);
+    }
+    if (def.healHp) bonusLines.push(`ฟื้นฟู +${def.healHp} HP ทันที`);
+    if (def.healMp) bonusLines.push(`ฟื้นฟู +${def.healMp} MP ทันที`);
+
+    this.tooltipEl.style.borderColor = color;
+    this.tooltipEl.innerHTML = `
+      <div class="tooltip-title" style="color:${color}">${def.name}</div>
+      <div class="tooltip-rarity" style="color:${color}">ระดับ: ${RARITY_LABELS_TH[def.rarity]}${def.requiredLevel ? ` · ต้องการ Lv.${def.requiredLevel}` : ''}</div>
+      ${bonusLines.length > 0 ? `<div class="tooltip-stats">${bonusLines.join('<br/>')}</div>` : ''}
+      <div class="tooltip-desc">${def.description}</div>
+      <div class="tooltip-price">มูลค่า: ${def.value} G</div>
+    `;
+    this.tooltipEl.classList.remove('hidden');
+    this.positionTooltip(e);
+  }
+
+  private positionTooltip(e: MouseEvent): void {
+    const pad = 14;
+    let left = e.clientX + pad;
+    let top = e.clientY + pad;
+    const rect = this.tooltipEl.getBoundingClientRect();
+    if (left + rect.width > window.innerWidth - 8) {
+      left = e.clientX - rect.width - pad;
+    }
+    if (top + rect.height > window.innerHeight - 8) {
+      top = e.clientY - rect.height - pad;
+    }
+    this.tooltipEl.style.left = `${Math.max(8, left)}px`;
+    this.tooltipEl.style.top = `${Math.max(8, top)}px`;
+  }
+
+  private hideTooltip(): void {
+    this.tooltipEl.classList.add('hidden');
+  }
+
+  private renderActiveModal(): void {
+    if (!this.activePanel || !this.latestPlayer) {
+      this.modalEl.classList.add('hidden');
+      return;
+    }
+
+    this.lastModalHash = this.computeModalHash();
+    this.modalEl.classList.remove('hidden');
+    const p = this.latestPlayer;
+    const divider = `<img src="/assets/ui/panels/header_ornament.svg" class="modal-divider" alt="" />`;
+
+    if (this.activePanel === 'character') {
+      const slots: EquipmentSlot[] = ['weapon', 'armor', 'helmet', 'boots', 'accessory'];
+      const eqHtml = slots
+        .map((slot) => {
+          const item = p.equipment[slot];
+          const def = item ? ITEMS_BY_ID[item.itemId] : null;
+          const color = def ? RARITY_COLORS[def.rarity] : '#6c7c99';
+          return `
+            <div class="stat-row" ${def ? `data-tooltip-item="${def.id}"` : ''}>
+              <div style="display:flex;align-items:center;gap:8px">
+                ${def ? `<img src="${getItemIconUrl(def)}" class="pixel-icon" alt="${def.name}" />` : `<div class="pixel-icon"></div>`}
+                <div>
+                  <div style="font-size:9px;color:#9fb0cc">${SLOT_LABELS_TH[slot]}</div>
+                  <div style="color:${color}">${def ? def.name : 'ว่าง'}</div>
+                </div>
+              </div>
+              ${
+                def && this.actions.onUnequipSlot
+                  ? `<button class="retro-btn" data-unequip="${slot}" style="padding:2px 7px;font-size:10px">ถอดออก</button>`
+                  : ''
+              }
+            </div>
+          `;
+        })
+        .join('');
+
+      const attrBtn = (attr: 'strength' | 'agility' | 'intelligence') =>
+        p.attributePoints > 0 && this.actions.onSpendAttribute
+          ? `<button class="retro-btn" data-attr="${attr}" style="padding:1px 7px;font-size:10px">+</button>`
+          : '';
+
+      const statusBody = `
+        <div class="stat-grid">
+          <div class="stat-row"><span>พลังชีวิต (HP)</span><span>${p.hp} / ${p.stats.maxHp}</span></div>
+          <div class="stat-row"><span>มานา (MP)</span><span>${p.mp} / ${p.stats.maxMp}</span></div>
+          <div class="stat-row"><span>พลังโจมตี</span><span>${p.stats.attack}</span></div>
+          <div class="stat-row"><span>พลังป้องกัน</span><span>${p.stats.defense}</span></div>
+          <div class="stat-row"><span>ความเร็วเดิน</span><span>${p.stats.speed}</span></div>
+          <div class="stat-row"><span>คริติคอล</span><span>${Math.round(p.stats.critRate * 100)}%</span></div>
+          <div class="stat-row"><span>พละกำลัง (STR): ${p.attributes.strength}</span>${attrBtn('strength')}</div>
+          <div class="stat-row"><span>คล่องแคล่ว (AGI): ${p.attributes.agility}</span>${attrBtn('agility')}</div>
+          <div class="stat-row"><span>สติปัญญา (INT): ${p.attributes.intelligence}</span>${attrBtn('intelligence')}</div>
+          <div class="stat-row"><span>แต้มคงเหลือ</span><span style="color:#ffe38a">${p.attributePoints}</span></div>
+        </div>
+      `;
+
+      this.modalEl.innerHTML = `
+        <div class="modal-header">
+          <span>สถานะ & อุปกรณ์ — ${p.name} (Lv.${p.level})</span>
+          <button class="modal-close" id="modal-close-btn">X</button>
+        </div>
+        ${divider}
+        <div class="modal-tabs">
+          <button class="retro-btn ${this.characterTab === 'status' ? 'active-tab' : ''}" data-char-tab="status">ค่าสถานะ</button>
+          <button class="retro-btn ${this.characterTab === 'equipment' ? 'active-tab' : ''}" data-char-tab="equipment">อุปกรณ์ที่สวมใส่</button>
+        </div>
+        ${this.characterTab === 'status' ? statusBody : `<div class="region-list">${eqHtml}</div>`}
+      `;
+
+      this.modalEl.querySelectorAll<HTMLButtonElement>('[data-char-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.characterTab = btn.dataset.charTab as 'status' | 'equipment';
+          this.renderActiveModal();
+        });
+      });
+
+      this.modalEl.querySelectorAll<HTMLButtonElement>('[data-attr]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.actions.onSpendAttribute?.(
+            btn.dataset.attr as 'strength' | 'agility' | 'intelligence'
+          );
+        });
+      });
+
+      this.modalEl.querySelectorAll<HTMLButtonElement>('[data-unequip]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.actions.onUnequipSlot?.(btn.dataset.unequip as EquipmentSlot);
+        });
+      });
+    } else if (this.activePanel === 'inventory') {
+      // Ensure selected item still exists or auto-select first slot
+      if (
+        !this.selectedInvUid ||
+        !p.inventory.some((i) => i.uid === this.selectedInvUid)
+      ) {
+        this.selectedInvUid = p.inventory[0]?.uid ?? null;
+      }
+
+      const slotsHtml = Array.from({ length: 24 }, (_, idx) => {
+        const inst = p.inventory[idx];
+        if (!inst) {
+          return `<div class="inv-slot empty"></div>`;
+        }
+        const def = ITEMS_BY_ID[inst.itemId];
+        if (!def) return `<div class="inv-slot empty"></div>`;
+        const color = RARITY_COLORS[def.rarity];
+        const isSel = inst.uid === this.selectedInvUid;
+        return `
+          <div class="inv-slot filled ${isSel ? 'selected' : ''}"
+               style="border-color:${color}"
+               data-select-inv="${inst.uid}"
+               data-tooltip-item="${def.id}">
+            <img src="${getItemIconUrl(def)}" alt="${def.name}" />
+            ${inst.quantity > 1 ? `<span class="inv-slot-qty">${inst.quantity}</span>` : ''}
+          </div>
+        `;
+      }).join('');
+
+      const selInst = p.inventory.find((i) => i.uid === this.selectedInvUid);
+      const selDef = selInst ? ITEMS_BY_ID[selInst.itemId] : null;
+      const detailHtml =
+        selInst && selDef
+          ? `
+            <div class="inv-detail-bar">
+              <div style="display:flex;align-items:center;gap:9px;flex:1;min-width:180px">
+                <img src="${getItemIconUrl(selDef)}" class="pixel-icon" alt="${selDef.name}" />
+                <div>
+                  <div style="color:${RARITY_COLORS[selDef.rarity]};font-size:12px;font-weight:700">${selDef.name} x${selInst.quantity}</div>
+                  <div style="font-size:10px;color:#9cb0d1">${selDef.description}</div>
+                </div>
+              </div>
+              <div style="display:flex;gap:6px">
+                ${selDef.category === 'potion' ? `<button class="retro-btn" data-use="${selInst.uid}">ใช้</button>` : ''}
+                ${selDef.equipSlot ? `<button class="retro-btn" data-equip="${selInst.uid}">สวมใส่</button>` : ''}
+                <button class="retro-btn" data-drop="${selInst.uid}" style="border-color:#b84955">ทิ้ง</button>
+              </div>
+            </div>
+          `
+          : `<div class="inv-detail-bar" style="color:#9cb0d1;font-size:11px">กระเป๋าว่างเปล่า ล่ามอนสเตอร์หรือเปิดหีบสมบัติเพื่อเก็บไอเทม!</div>`;
+
+      this.modalEl.innerHTML = `
+        <div class="modal-header">
+          <span>กระเป๋าเก็บของ (${p.inventory.length}/24) — ${p.gold} G</span>
+          <div style="display:flex;gap:6px">
+            ${this.actions.onSortInventory ? `<button class="retro-btn" id="inv-sort-btn" style="padding:2px 8px;font-size:10px">เรียงของ</button>` : ''}
+            <button class="modal-close" id="modal-close-btn">X</button>
+          </div>
+        </div>
+        ${divider}
+        <div class="inv-slot-grid">${slotsHtml}</div>
+        ${detailHtml}
+      `;
+
+      this.modalEl.querySelector('#inv-sort-btn')?.addEventListener('click', () => {
+        this.actions.onSortInventory?.();
+      });
+      this.modalEl.querySelectorAll<HTMLElement>('[data-select-inv]').forEach((slotEl) => {
+        slotEl.addEventListener('click', () => {
+          this.selectedInvUid = slotEl.dataset.selectInv!;
+          this.renderActiveModal();
+        });
+      });
+      this.modalEl.querySelectorAll<HTMLButtonElement>('[data-use]').forEach((btn) => {
+        btn.addEventListener('click', () => this.actions.onUseItem?.(btn.dataset.use!));
+      });
+      this.modalEl.querySelectorAll<HTMLButtonElement>('[data-equip]').forEach((btn) => {
+        btn.addEventListener('click', () => this.actions.onEquipItem?.(btn.dataset.equip!));
+      });
+      this.modalEl.querySelectorAll<HTMLButtonElement>('[data-drop]').forEach((btn) => {
+        btn.addEventListener('click', () => this.actions.onDropItem?.(btn.dataset.drop!));
+      });
+    } else if (this.activePanel === 'quests') {
+      const questRows = QUEST_CATALOG.map((q) => {
+        const qState = QuestSystem.getQuestState(p, q.id);
+        const progress = QuestSystem.getQuestProgress(p, q.id);
+        const rewardItem = q.rewardItemId ? ITEMS_BY_ID[q.rewardItemId]?.name : null;
+        let actionHtml = '';
+        if (qState === 'not_started') {
+          actionHtml = `<button class="retro-btn" data-accept-quest="${q.id}">รับเควสต์</button>`;
+        } else if (qState === 'in_progress') {
+          actionHtml = `<span style="color:#ffe38a">${progress}/${q.objective.required}</span>`;
+        } else if (qState === 'completed') {
+          actionHtml = `<button class="retro-btn" data-claim-quest="${q.id}" style="border-color:#6ef29c;color:#6ef29c">รับรางวัล!</button>`;
+        } else {
+          actionHtml = `<span style="color:#6ef29c">สำเร็จ ✓</span>`;
+        }
+
+        return `
+          <div class="region-row" style="flex-direction:column;align-items:stretch;gap:4px">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <span style="color:#ffe9a8;font-weight:700">${q.title} <span style="color:#9cb0d1;font-size:10px">(แนะนำ Lv.${q.recommendedLevel})</span></span>
+              ${actionHtml}
+            </div>
+            <div style="font-size:11px;color:#c2d1eb;line-height:1.45">${q.description}</div>
+            <div style="font-size:10px;color:#7ce8ff">รางวัล: +${q.rewardExp} EXP, +${q.rewardGold} G${rewardItem ? `, ${rewardItem}` : ''}</div>
+          </div>
+        `;
+      }).join('');
+
+      this.modalEl.innerHTML = `
+        <div class="modal-header">
+          <span>กระดานเควสต์ & ภารกิจ</span>
+          <button class="modal-close" id="modal-close-btn">X</button>
+        </div>
+        ${divider}
+        <div class="region-list">${questRows}</div>
+      `;
+
+      this.modalEl.querySelectorAll<HTMLButtonElement>('[data-accept-quest]').forEach((btn) => {
+        btn.addEventListener('click', () => this.actions.onAcceptQuest?.(btn.dataset.acceptQuest!));
+      });
+      this.modalEl.querySelectorAll<HTMLButtonElement>('[data-claim-quest]').forEach((btn) => {
+        btn.addEventListener('click', () => this.actions.onClaimQuest?.(btn.dataset.claimQuest!));
+      });
+    } else if (this.activePanel === 'shop') {
+      const buyRows = MERCHANT_SHOP_ITEMS.map((itemId) => {
+        const def = ITEMS_BY_ID[itemId];
+        if (!def) return '';
+        const color = RARITY_COLORS[def.rarity];
+        return `
+          <div class="region-row" data-tooltip-item="${def.id}">
+            <div style="display:flex;align-items:center;gap:8px">
+              <img src="${getItemIconUrl(def)}" class="pixel-icon" alt="${def.name}" />
+              <div>
+                <div style="color:${color};font-weight:700">${def.name}</div>
+                <div style="font-size:10px;color:#9cb0d1">${def.description}</div>
+              </div>
+            </div>
+            <button class="retro-btn" data-buy="${itemId}">ซื้อ ${def.value} G</button>
+          </div>
+        `;
+      }).join('');
+
+      const sellRows =
+        p.inventory.length === 0
+          ? `<div style="font-size:11px;color:#9cb0d1">ไม่มีไอเทมในกระเป๋าสำหรับขาย</div>`
+          : p.inventory
+              .map((inst) => {
+                const def = ITEMS_BY_ID[inst.itemId];
+                if (!def) return '';
+                const sellPrice = Math.max(1, Math.floor(def.value * 0.6));
+                return `
+                  <div class="region-row" data-tooltip-item="${def.id}">
+                    <div style="display:flex;align-items:center;gap:8px">
+                      <img src="${getItemIconUrl(def)}" class="pixel-icon" alt="${def.name}" />
+                      <span>${def.name} x${inst.quantity}</span>
+                    </div>
+                    <button class="retro-btn" data-sell="${inst.uid}">ขาย +${sellPrice} G</button>
+                  </div>
+                `;
+              })
+              .join('');
+
+      this.modalEl.innerHTML = `
+        <div class="modal-header">
+          <span>ร้านค้าของมาร่า — ${p.gold} G</span>
+          <button class="modal-close" id="modal-close-btn">X</button>
+        </div>
+        ${divider}
+        <div style="font-size:11px;color:#ffe38a;margin-bottom:6px">ซื้อยาและอุปกรณ์</div>
+        <div class="region-list" style="margin-bottom:12px">${buyRows}</div>
+        <div style="font-size:11px;color:#ffe38a;margin-bottom:6px">ขายไอเทมจากกระเป๋า</div>
+        <div class="region-list">${sellRows}</div>
+      `;
+
+      this.modalEl.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((btn) => {
+        btn.addEventListener('click', () => this.actions.onBuyItem?.(btn.dataset.buy!));
+      });
+      this.modalEl.querySelectorAll<HTMLButtonElement>('[data-sell]').forEach((btn) => {
+        btn.addEventListener('click', () => this.actions.onSellItem?.(btn.dataset.sell!));
+      });
+    } else if (this.activePanel === 'blacksmith') {
+      const recipeRows = BLACKSMITH_RECIPES.map((r) => {
+        const out = ITEMS_BY_ID[r.resultItemId];
+        if (!out) return '';
+        const color = RARITY_COLORS[out.rarity];
+        const matsText = r.materials
+          .map((m) => {
+            const owned = p.inventory
+              .filter((i) => i.itemId === m.itemId)
+              .reduce((s, i) => s + i.quantity, 0);
+            const mDef = ITEMS_BY_ID[m.itemId];
+            return `${mDef?.name ?? m.itemId} (${owned}/${m.quantity})`;
+          })
+          .join(', ');
+        return `
+          <div class="region-row" data-tooltip-item="${out.id}">
+            <div style="display:flex;align-items:center;gap:8px">
+              <img src="${getItemIconUrl(out)}" class="pixel-icon" alt="${out.name}" />
+              <div>
+                <div style="color:${color};font-weight:700">${out.name}</div>
+                <div style="font-size:10px;color:#9cb0d1">ต้องใช้: ${r.goldCost} G + ${matsText}</div>
+              </div>
+            </div>
+            <button class="retro-btn" data-craft="${r.id}">ตีสร้าง</button>
+          </div>
+        `;
+      }).join('');
+
+      this.modalEl.innerHTML = `
+        <div class="modal-header">
+          <span>โรงตีเหล็กของโทริน — ${p.gold} G</span>
+          <button class="modal-close" id="modal-close-btn">X</button>
+        </div>
+        ${divider}
+        <div class="region-list">${recipeRows}</div>
+      `;
+
+      this.modalEl.querySelectorAll<HTMLButtonElement>('[data-craft]').forEach((btn) => {
+        btn.addEventListener('click', () => this.actions.onCraftRecipe?.(btn.dataset.craft!));
+      });
+    } else if (this.activePanel === 'bank') {
+      const bankRows =
+        p.bank.length === 0
+          ? `<div style="font-size:11px;color:#9cb0d1">คลังธนาคารยังว่างเปล่า</div>`
+          : p.bank
+              .map((inst) => {
+                const def = ITEMS_BY_ID[inst.itemId];
+                if (!def) return '';
+                return `
+                  <div class="region-row" data-tooltip-item="${def.id}">
+                    <div style="display:flex;align-items:center;gap:8px">
+                      <img src="${getItemIconUrl(def)}" class="pixel-icon" alt="${def.name}" />
+                      <span style="color:${RARITY_COLORS[def.rarity]}">${def.name} x${inst.quantity}</span>
+                    </div>
+                    <button class="retro-btn" data-withdraw="${inst.uid}">ถอนออก</button>
+                  </div>
+                `;
+              })
+              .join('');
+
+      const bagRows =
+        p.inventory.length === 0
+          ? `<div style="font-size:11px;color:#9cb0d1">ไม่มีไอเทมในกระเป๋าให้ฝาก</div>`
+          : p.inventory
+              .map((inst) => {
+                const def = ITEMS_BY_ID[inst.itemId];
+                if (!def) return '';
+                return `
+                  <div class="region-row" data-tooltip-item="${def.id}">
+                    <div style="display:flex;align-items:center;gap:8px">
+                      <img src="${getItemIconUrl(def)}" class="pixel-icon" alt="${def.name}" />
+                      <span style="color:${RARITY_COLORS[def.rarity]}">${def.name} x${inst.quantity}</span>
+                    </div>
+                    <button class="retro-btn" data-deposit="${inst.uid}">ฝากเก็บ</button>
+                  </div>
+                `;
+              })
+              .join('');
+
+      this.modalEl.innerHTML = `
+        <div class="modal-header">
+          <span>คลังธนาคารบอนด์เฮเวน (${p.bank.length}/36)</span>
+          <button class="modal-close" id="modal-close-btn">X</button>
+        </div>
+        ${divider}
+        <div style="font-size:11px;color:#ffe38a;margin-bottom:6px">ไอเทมที่ฝากไว้ในคลัง</div>
+        <div class="region-list" style="margin-bottom:12px">${bankRows}</div>
+        <div style="font-size:11px;color:#ffe38a;margin-bottom:6px">ฝากไอเทมจากกระเป๋า</div>
+        <div class="region-list">${bagRows}</div>
+      `;
+
+      this.modalEl.querySelectorAll<HTMLButtonElement>('[data-withdraw]').forEach((btn) => {
+        btn.addEventListener('click', () => this.actions.onWithdrawBank?.(btn.dataset.withdraw!));
+      });
+      this.modalEl.querySelectorAll<HTMLButtonElement>('[data-deposit]').forEach((btn) => {
+        btn.addEventListener('click', () => this.actions.onDepositBank?.(btn.dataset.deposit!));
+      });
+    } else if (this.activePanel === 'map') {
+      const rows = PLANNED_WORLD_REGIONS.map((r) => {
+        const isCurrent = this.latestZone.code.startsWith(r.code);
+        return `
+          <div class="region-row ${isCurrent ? 'current' : ''}">
+            <div>
+              <div style="color:${isCurrent ? '#ffe38a' : '#eef3ff'};font-weight:700">${r.code}: ${r.name}</div>
+              <div style="font-size:10px;color:#9cb0d1">ระดับแนะนำ ${r.level}</div>
+            </div>
+            ${
+              isCurrent
+                ? `<span style="color:#6ef29c;font-weight:700">อยู่ที่นี่</span>`
+                : `<button class="retro-btn" data-travel="${r.id}">วาร์ปไป</button>`
+            }
+          </div>
+        `;
+      }).join('');
+
+      this.modalEl.innerHTML = `
+        <div class="modal-header">
+          <span>แผนที่โลก — ครบทั้ง 6 ดินแดน</span>
+          <button class="modal-close" id="modal-close-btn">X</button>
+        </div>
+        ${divider}
+        <div class="region-list">${rows}</div>
+      `;
+
+      this.modalEl.querySelectorAll<HTMLButtonElement>('[data-travel]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.actions.onFastTravel?.(btn.dataset.travel!);
+          this.closeModal();
+        });
+      });
+    } else if (this.activePanel === 'party') {
+      const hpPct = Math.max(0, Math.min(100, (p.hp / p.stats.maxHp) * 100));
+      this.modalEl.innerHTML = `
+        <div class="modal-header">
+          <span>หน้าต่างปาร์ตี้ (1/4 สมาชิก)</span>
+          <button class="modal-close" id="modal-close-btn">X</button>
+        </div>
+        ${divider}
+        <div class="region-list" style="margin-bottom:10px">
+          <div class="region-row current" style="flex-direction:column;align-items:stretch;gap:6px">
+            <div style="display:flex;justify-content:space-between">
+              <span style="color:#ffe38a;font-weight:700">👑 ${p.name} (หัวหน้าปาร์ตี้)</span>
+              <span>Lv.${p.level} · ${this.latestZone.name}</span>
+            </div>
+            <div class="bar-row bar-hp"><div class="bar-fill" style="width:${hpPct}%"></div><div class="bar-text">HP ${p.hp}/${p.stats.maxHp}</div></div>
+          </div>
+        </div>
+        <div class="stat-row" style="font-size:11px;color:#9cb0d1">
+          <span>ระบบชวนเพื่อน & แชร์ EXP ปาร์ตี้ พร้อมเชื่อมกับโหมดออนไลน์ใน Phase 3 & 5</span>
+        </div>
+      `;
+    } else if (this.activePanel === 'settings') {
+      this.modalEl.innerHTML = `
+        <div class="modal-header">
+          <span>ตั้งค่าระบบ & ตัวละคร</span>
+          <button class="modal-close" id="modal-close-btn">X</button>
+        </div>
+        ${divider}
+        <div class="region-list">
+          <div class="setting-row">
+            <span>ชื่อตัวละคร</span>
+            <div style="display:flex;gap:6px">
+              <input id="set-hero-name" class="setting-input" type="text" maxlength="16" value="${p.name}" />
+              <button class="retro-btn" id="set-rename-btn">บันทึก</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <span>เสียงเอฟเฟกต์ (SFX)</span>
+            <button class="retro-btn" id="set-mute-btn">${this.isMuted ? 'ปิดเสียงอยู่ (กดเพื่อเปิด)' : 'เปิดเสียงอยู่ (กดเพื่อปิด)'}</button>
+          </div>
+          <div class="setting-row">
+            <span>ระดับเสียง (${Math.round(this.currentVolume * 100)}%)</span>
+            <input id="set-vol-range" class="setting-range" type="range" min="0" max="100" value="${Math.round(this.currentVolume * 100)}" />
+          </div>
+          <div class="setting-row">
+            <span>ระยะซูมกล้อง (${this.currentZoom.toFixed(1)}x)</span>
+            <input id="set-zoom-range" class="setting-range" type="range" min="12" max="20" value="${Math.round(this.currentZoom * 10)}" />
+          </div>
+        </div>
+      `;
+
+      this.modalEl.querySelector('#set-rename-btn')?.addEventListener('click', () => {
+        const input = this.modalEl.querySelector('#set-hero-name') as HTMLInputElement;
+        const nextName = input.value.trim();
+        if (nextName) {
+          this.actions.onRenameHero(nextName);
+          this.showToast(`เปลี่ยนชื่อตัวละครเป็น "${nextName}" แล้ว!`);
+        }
+      });
+
+      this.modalEl.querySelector('#set-mute-btn')?.addEventListener('click', () => {
+        this.isMuted = this.actions.onToggleMute();
+        this.renderActiveModal();
+      });
+
+      const volRange = this.modalEl.querySelector('#set-vol-range') as HTMLInputElement;
+      volRange?.addEventListener('input', () => {
+        this.currentVolume = Number(volRange.value) / 100;
+        this.actions.onSetVolume(this.currentVolume);
+      });
+
+      const zoomRange = this.modalEl.querySelector('#set-zoom-range') as HTMLInputElement;
+      zoomRange?.addEventListener('input', () => {
+        this.currentZoom = Number(zoomRange.value) / 10;
+        this.actions.onSetCameraZoom(this.currentZoom);
+      });
+    } else if (this.activePanel === 'skills') {
+      this.modalEl.innerHTML = `
+        <div class="modal-header">
+          <span>สกิลและการควบคุม</span>
+          <button class="modal-close" id="modal-close-btn">X</button>
+        </div>
+        ${divider}
+        <div class="region-list">
+          <div class="region-row">
+            <div>
+              <div style="color:#ffe38a">[SPACE / คลิกมอนสเตอร์] ฟันดาบ</div>
+              <div style="font-size:10px;color:#9cb0d1">โจมตีระยะประชิดอย่างรวดเร็ว ไม่เสีย MP</div>
+            </div>
+            <span style="color:#6ef29c">พร้อมใช้</span>
+          </div>
+          <div class="region-row">
+            <div>
+              <div style="color:#7cd4ff">[INS / นั่งพัก] นั่งฟื้นพลัง</div>
+              <div style="font-size:10px;color:#9cb0d1">นั่งลงกับพื้นเพื่อฟื้นฟู HP และ MP เร็วขึ้น</div>
+            </div>
+            <span style="color:#6ef29c">ติดตัว</span>
+          </div>
+        </div>
+      `;
+    }
+
+    // Bind live hover item tooltips (PAGE 14)
+    this.modalEl.querySelectorAll<HTMLElement>('[data-tooltip-item]').forEach((el) => {
+      const def = ITEMS_BY_ID[el.dataset.tooltipItem!];
+      if (!def) return;
+      el.addEventListener('mouseenter', (ev) => this.showItemTooltip(def, ev));
+      el.addEventListener('mousemove', (ev) => this.positionTooltip(ev));
+      el.addEventListener('mouseleave', () => this.hideTooltip());
+    });
+
+    this.modalEl.querySelector('#modal-close-btn')?.addEventListener('click', () => {
+      this.closeModal();
+    });
+  }
+}

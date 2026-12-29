@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>BOND WORLD ONLINE — UI DESIGN SYSTEM 2026 (14-Page Canva Studio Board)</title>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --gold-hi:#ffe38a; --gold-mid:#cfa048; --gold-lo:#6e4c1d;
+    --bg:#090d17; --panel-top:#1d2740; --panel-bot:#111728; --recess:#0b101c;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:radial-gradient(circle at top,#162038,#090d17 65%); color:#eef3ff; font-family:'Chakra Petch','Silkscreen',sans-serif; padding:24px; }
+  header { max-width:1280px; margin:0 auto 24px; padding:18px 22px; background:linear-gradient(180deg,var(--panel-top),var(--panel-bot)); border:2px solid var(--gold-mid); box-shadow:inset 0 1px 0 var(--gold-hi),inset 0 0 0 2px #293757,0 10px 28px rgba(0,0,0,.75); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; }
+  h1 { font-size:20px; color:var(--gold-hi); letter-spacing:.5px; }
+  .sub { font-size:12px; color:#9cb0d1; margin-top:4px; }
+  .swatches { display:flex; gap:8px; flex-wrap:wrap; }
+  .swatch { padding:4px 8px; font-size:10px; border:1px solid #35476e; border-radius:2px; font-family:'Silkscreen',monospace; }
+  .grid { max-width:1280px; margin:0 auto; display:grid; grid-template-columns:repeat(auto-fill,minmax(360px,1fr)); gap:16px; }
+  .page-card { background:linear-gradient(180deg,var(--panel-top),var(--panel-bot)); border:2px solid var(--gold-mid); box-shadow:inset 0 1px 0 rgba(255,227,138,.45),inset 0 0 0 2px #293757,0 8px 20px rgba(0,0,0,.7); padding:14px; position:relative; }
+  .page-badge { display:inline-block; background:linear-gradient(180deg,#cfa048,#8c6323); color:#120d05; font-family:'Silkscreen',monospace; font-size:10px; font-weight:700; padding:2px 7px; margin-bottom:6px; }
+  .page-title { font-size:15px; color:var(--gold-hi); margin-bottom:8px; }
+  .mock { background:var(--recess); border:1px solid #35476e; padding:10px; min-height:118px; display:flex; flex-direction:column; justify-content:center; gap:7px; box-shadow:inset 0 3px 8px rgba(0,0,0,.7); }
+  .bar { height:13px; background:#090d16; border:1px solid #3c4f78; position:relative; overflow:hidden; }
+  .bar > span { display:block; height:100%; }
+  .slots { display:grid; grid-template-columns:repeat(6,1fr); gap:5px; }
+  .slot { aspect-ratio:1; background:#121a2d; border:2px solid #3a4c73; box-shadow:inset 0 2px 5px rgba(0,0,0,.8); display:flex; align-items:center; justify-content:center; font-size:11px; }
+  .slot.rare { border-color:#4da6ff; box-shadow:inset 0 0 8px rgba(77,166,255,.35); }
+  .slot.epic { border-color:#c66bff; box-shadow:inset 0 0 8px rgba(198,107,255,.35); }
+  .slot.leg { border-color:#ffb830; box-shadow:inset 0 0 8px rgba(255,184,48,.4); }
+  .btn-row { display:flex; gap:6px; flex-wrap:wrap; }
+  .rbtn { background:linear-gradient(180deg,#304169,#1c2640); border:2px solid #cfa048; color:#ffe9a8; padding:4px 10px; font-size:11px; box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 2px 4px rgba(0,0,0,.6); }
+  .rbtn.act { background:linear-gradient(180deg,#523a82,#2e1f4d); border-color:#ffe38a; }
+  .meta { font-size:11px; color:#9cb0d1; margin-top:8px; display:flex; justify-content:space-between; }
+  .live { color:#52e07a; font-weight:700; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>BOND WORLD ONLINE — UI DESIGN SYSTEM 2026</h1>
+    <div class="sub">Next-Gen Pixel Art 2026 · Dimensional Metallic Bronze &amp; Embossed Slate · 14 Canva Studio Pages</div>
+  </div>
+  <div class="swatches">
+    <span class="swatch" style="background:#cfa048;color:#120d05">GOLD #CFA048</span>
+    <span class="swatch" style="background:#1d2740">SLATE #1D2740</span>
+    <span class="swatch" style="background:#52e07a;color:#081a0f">UNCOMMON</span>
+    <span class="swatch" style="background:#4da6ff;color:#07172b">RARE</span>
+    <span class="swatch" style="background:#c66bff;color:#1b072b">EPIC</span>
+    <span class="swatch" style="background:#ffb830;color:#241502">LEGENDARY</span>
+  </div>
+</header>
+<div class="grid">
+  <div class="page-card"><div class="page-badge">PAGE 01</div><div class="page-title">Main Game HUD</div><div class="mock"><div class="bar"><span style="width:86%;background:linear-gradient(180deg,#ff5768,#ad1c2e)"></span></div><div class="bar"><span style="width:72%;background:linear-gradient(180deg,#4da3ff,#1f59b0)"></span></div><div class="bar"><span style="width:54%;background:linear-gradient(180deg,#ffd54d,#bd8012)"></span></div></div><div class="meta"><span>Portrait Bezel + Vital Bars + Minimap</span><span class="live">● LIVE IN GAME</span></div></div>
+  <div class="page-card"><div class="page-badge">PAGE 02</div><div class="page-title">Inventory Interface (24-Slot Grid)</div><div class="mock"><div class="slots"><div class="slot rare">⚔</div><div class="slot epic">🛡</div><div class="slot leg">👑</div><div class="slot">🧪</div><div class="slot">🧪</div><div class="slot"></div></div></div><div class="meta"><span>Recessed Slots + Rarity Glow + Sort</span><span class="live">● LIVE IN GAME</span></div></div>
+  <div class="page-card"><div class="page-badge">PAGE 03</div><div class="page-title">Character Status</div><div class="mock"><div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;font-size:11px"><div class="rbtn">พลังโจมตี: 31</div><div class="rbtn">พลังป้องกัน: 17</div><div class="rbtn">STR: 10 [+]</div><div class="rbtn">AGI: 10 [+]</div></div></div><div class="meta"><span>Live Derived Stats + Attribute Points</span><span class="live">● LIVE IN GAME</span></div></div>
+  <div class="page-card"><div class="page-badge">PAGE 04</div><div class="page-title">Equipment Interface</div><div class="mock"><div class="slots" style="grid-template-columns:repeat(5,1fr)"><div class="slot rare">อาวุธ</div><div class="slot">เกราะ</div><div class="slot leg">หมวก</div><div class="slot">รองเท้า</div><div class="slot epic">ประดับ</div></div></div><div class="meta"><span>5 Dimensional Gear Slots + Unequip</span><span class="live">● LIVE IN GAME</span></div></div>
+  <div class="page-card"><div class="page-badge">PAGE 05</div><div class="page-title">Skill &amp; Action Bar</div><div class="mock"><div class="btn-row"><span class="rbtn">โจมตี</span><span class="rbtn">คุย/เก็บ</span><span class="rbtn act">นั่งพัก</span><span class="rbtn">อารมณ์</span><span class="rbtn">ยาเลือด</span><span class="rbtn">กระเป๋า</span></div></div><div class="meta"><span>Pixel Icons + Hover/Pressed/Active</span><span class="live">● LIVE IN GAME</span></div></div>
+  <div class="page-card"><div class="page-badge">PAGE 06</div><div class="page-title">World Map &amp; Mini Map</div><div class="mock"><div style="font-size:11px;color:#ffe38a">6 ดินแดนต่อเนื่อง: บอนด์เฮเวน → ป่ามรกต → เมืองร้าง → ถ้ำมืด → ทะเลทราย → เกาะเอเธอร์</div><div class="btn-row"><span class="rbtn">อยู่ที่นี่</span><span class="rbtn">วาร์ปไป</span></div></div><div class="meta"><span>Live Canvas Minimap + Fast Travel</span><span class="live">● LIVE IN GAME</span></div></div>
+  <div class="page-card"><div class="page-badge">PAGE 07</div><div class="page-title">Quest Interface</div><div class="mock"><div style="font-size:11px;color:#ffe38a">กำจัดสไลม์บุกชานเมือง (3/3)</div><div class="btn-row"><span class="rbtn" style="border-color:#52e07a;color:#52e07a">รับรางวัล! +120 EXP</span></div></div><div class="meta"><span>7 Quests · Kill/Collect/Explore/Deliver</span><span class="live">● LIVE IN GAME</span></div></div>
+  <div class="page-card"><div class="page-badge">PAGE 08</div><div class="page-title">Multiplayer Chat Window</div><div class="mock"><div style="font-size:10px;color:#ffe38a">[แผนที่] เข้าสู่พื้นที่ 01: เมืองบอนด์เฮเวน</div><div style="font-size:10px;color:#6ef29c">[ไอเทม] เก็บ Slime Gel x2</div><div style="font-size:10px;color:#7ce8ff">[เควสต์] สำรวจเมืองร้างสำเร็จ!</div></div><div class="meta"><span>Channel Colors + Enter Quick-Focus</span><span class="live">● LIVE IN GAME</span></div></div>
+  <div class="page-card"><div class="page-badge">PAGE 09</div><div class="page-title">Party Interface</div><div class="mock"><div style="font-size:11px;color:#ffe38a">หัวหน้าปาร์ตี้: Bond (Lv.1) · 1/4 สมาชิก</div><div class="bar"><span style="width:100%;background:linear-gradient(180deg,#52e07a,#1f8f47)"></span></div></div><div class="meta"><span>Live Member Card · Phase 5 Invite Ready</span><span class="live">● LIVE IN GAME</span></div></div>
+  <div class="page-card"><div class="page-badge">PAGE 10</div><div class="page-title">NPC Dialogue, Shop, Forge &amp; Bank</div><div class="mock"><div style="font-size:11px;color:#ffe38a">ร้านค้าของมาร่า · โรงตีเหล็กของโทริน · ธนาคารแบรม</div><div class="btn-row"><span class="rbtn">ซื้อ 20 G</span><span class="rbtn">ขาย +12 G</span><span class="rbtn">ตีสร้าง</span><span class="rbtn">ฝากเก็บ</span></div></div><div class="meta"><span>Click-to-Talk RO Interaction</span><span class="live">● LIVE IN GAME</span></div></div>
+  <div class="page-card"><div class="page-badge">PAGE 11</div><div class="page-title">Login Screen Blueprint</div><div class="mock"><div style="font-size:12px;color:#ffe38a;text-align:center">BOND WORLD ONLINE</div><div class="btn-row" style="justify-content:center"><span class="rbtn">เข้าสู่ระบบ (Phase 3)</span><span class="rbtn">สมัครสมาชิก</span></div></div><div class="meta"><span>Ready for Phase 3 Auth / Firebase</span><span style="color:#7ce8ff">● SPEC READY</span></div></div>
+  <div class="page-card"><div class="page-badge">PAGE 12</div><div class="page-title">Character Selection &amp; Name</div><div class="mock"><div style="font-size:11px">ช่องตัวละคร 1: Bond (นักดาบ Lv.1)</div><div class="btn-row"><span class="rbtn">เปลี่ยนชื่อตัวละคร</span><span class="rbtn act">เข้าสู่โลก</span></div></div><div class="meta"><span>Live Name Editing in Settings</span><span class="live">● LIVE IN GAME</span></div></div>
+  <div class="page-card"><div class="page-badge">PAGE 13</div><div class="page-title">Settings Interface</div><div class="mock"><div style="font-size:11px">ระดับเสียง SFX · ซูมกล้อง (1.2x–2.0x) · เปลี่ยนชื่อตัวละคร</div><div class="bar"><span style="width:65%;background:linear-gradient(180deg,#5cd6ff,#2a78c9)"></span></div></div><div class="meta"><span>Live Audio &amp; Camera Controls</span><span class="live">● LIVE IN GAME</span></div></div>
+  <div class="page-card"><div class="page-badge">PAGE 14</div><div class="page-title">Item Tooltip &amp; Notifications</div><div class="mock"><div style="border:1px solid #ffb830;padding:6px;background:#101626;font-size:10px"><div style="color:#ffb830">Dragonbone Greatsword [ตำนาน]</div><div style="color:#6ef29c">+115 พลังโจมตี · +18 STR · +16% CRIT</div></div></div><div class="meta"><span>Hover Item Tooltips + Toast Banners</span><span class="live">● LIVE IN GAME</span></div></div>
+</div>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+  "name": "bond-world-online",
+  "version": "0.1.0",
+  "private": true,
+  "description": "BOND WORLD ONLINE - Retro 16-bit Open World Multiplayer RPG",
+  "workspaces": [
+    "shared",
+    "client",
+    "server"
+  ],
+  "scripts": {
+    "dev:client": "npm --workspace=client run dev",
+    "build:client": "npm --workspace=client run build",
+    "typecheck:client": "npm --workspace=client run typecheck",
+    "dev:server": "npm --workspace=server run dev",
+    "build:server": "npm --workspace=server run build",
+    "test:shared": "npm --workspace=shared run test",
+    "db:generate": "npx prisma generate --schema=prisma/schema.prisma",
+    "db:migrate": "npx prisma migrate dev --schema=prisma/schema.prisma"
+  }
+}

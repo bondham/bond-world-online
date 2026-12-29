@@ -1,0 +1,62 @@
+:root {
+  /* BOND WORLD ONLINE — UI DESIGN SYSTEM 2026 TOKENS */
+  --font-retro: 'Silkscreen', 'Chakra Petch', sans-serif;
+  --font-thai: 'Chakra Petch', 'Silkscreen', sans-serif;
+
+  /* Metallic Bronze & Gold Trim */
+  --gold-hi: #ffe38a;
+  --gold-mid: #cfa048;
+  --gold-lo: #6e4c1d;
+  --gold-dark: #38250c;
+
+  /* Dimensional Dark Slate & Mahogany Surfaces */
+  --surface-top: rgba(29, 39, 64, 0.96);
+  --surface-bot: rgba(14, 19, 34, 0.96);
+  --surface-recess: #0c111e;
+  --surface-slot: #121a2d;
+  --surface-slot-hover: #1d2a47;
+
+  /* Borders & Rivets */
+  --border-inner: #35476e;
+  --border-subtle: #253352;
+  --sapphire-glow: #5cd6ff;
+
+  /* Text Hierarchy */
+  --text-primary: #f2f6ff;
+  --text-gold: #ffe9a8;
+  --text-muted: #9cb0d1;
+
+  /* Vital Bars */
+  --hp-top: #ff5768;
+  --hp-bot: #ad1c2e;
+  --mp-top: #4da3ff;
+  --mp-bot: #1f59b0;
+  --exp-top: #ffd54d;
+  --exp-bot: #bd8012;
+
+  /* Rarity Colors */
+  --rarity-common: #d4d8e0;
+  --rarity-uncommon: #52e07a;
+  --rarity-rare: #4da6ff;
+  --rarity-epic: #c66bff;
+  --rarity-legendary: #ffb830;
+
+  /* Depth & Shadows */
+  --shadow-panel:
+    inset 0 1px 0 rgba(255, 227, 138, 0.5),
+    inset 0 0 0 2px #293757,
+    0 10px 26px rgba(4, 7, 15, 0.78);
+  --shadow-slot:
+    inset 0 2px 5px rgba(0, 0, 0, 0.75),
+    inset 0 -1px 0 rgba(124, 154, 214, 0.25);
+  --shadow-btn:
+    inset 0 2px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.45),
+    0 3px 6px rgba(0, 0, 0, 0.55);
+
+  /* Spacing Scale */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+}

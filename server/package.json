@@ -1,0 +1,13 @@
+{
+  "name": "@bond-world/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "echo 'Server runtime will be activated in Phase 3 (Online Multiplayer)'",
+    "build": "echo 'Server build will be activated in Phase 3'"
+  },
+  "dependencies": {
+    "@bond-world/shared": "*"
+  }
+}

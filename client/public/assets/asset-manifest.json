@@ -1,0 +1,828 @@
+{
+  "project": "BOND WORLD ONLINE",
+  "artStyle": "16-bit / 32-bit Retro Pixel Art",
+  "tileSize": 32,
+  "totalAssets": 91,
+  "assets": [
+    {
+      "filename": "assets/tilesets/world_tileset.png",
+      "category": "tileset",
+      "dimensions": "832x32",
+      "frames": 26,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Master 32x32 Phaser tilemap atlas (26 tiles)"
+    },
+    {
+      "filename": "assets/tilesets/grass/grass_tiles.png",
+      "category": "tileset",
+      "dimensions": "160x32",
+      "frames": 5,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Biome tileset sheet (grass_tiles)"
+    },
+    {
+      "filename": "assets/tilesets/forest/forest_tiles.png",
+      "category": "tileset",
+      "dimensions": "160x32",
+      "frames": 5,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Biome tileset sheet (forest_tiles)"
+    },
+    {
+      "filename": "assets/tilesets/town/town_tiles.png",
+      "category": "tileset",
+      "dimensions": "288x32",
+      "frames": 9,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Biome tileset sheet (town_tiles)"
+    },
+    {
+      "filename": "assets/tilesets/dungeon/dungeon_tiles.png",
+      "category": "tileset",
+      "dimensions": "160x32",
+      "frames": 5,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Biome tileset sheet (dungeon_tiles)"
+    },
+    {
+      "filename": "assets/tilesets/desert/desert_tiles.png",
+      "category": "tileset",
+      "dimensions": "64x32",
+      "frames": 2,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Biome tileset sheet (desert_tiles)"
+    },
+    {
+      "filename": "assets/characters/player/hero_sheet.png",
+      "category": "character",
+      "dimensions": "128x480",
+      "frames": 60,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Player hero 60-frame spritesheet (walk, idle, 4-frame attack, sit, hit, death, cheer)"
+    },
+    {
+      "filename": "assets/ui/icons/portrait_hero.png",
+      "category": "ui",
+      "dimensions": "48x48",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "HUD hero portrait icon"
+    },
+    {
+      "filename": "assets/characters/npc/elder.png",
+      "category": "npc",
+      "dimensions": "128x32",
+      "frames": 4,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "NPC elder 4-frame idle spritesheet"
+    },
+    {
+      "filename": "assets/characters/npc/healer.png",
+      "category": "npc",
+      "dimensions": "128x32",
+      "frames": 4,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "NPC healer 4-frame idle spritesheet"
+    },
+    {
+      "filename": "assets/characters/npc/blacksmith.png",
+      "category": "npc",
+      "dimensions": "128x32",
+      "frames": 4,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "NPC blacksmith 4-frame idle spritesheet"
+    },
+    {
+      "filename": "assets/characters/npc/merchant.png",
+      "category": "npc",
+      "dimensions": "128x32",
+      "frames": 4,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "NPC merchant 4-frame idle spritesheet"
+    },
+    {
+      "filename": "assets/characters/npc/banker.png",
+      "category": "npc",
+      "dimensions": "128x32",
+      "frames": 4,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "NPC banker 4-frame idle spritesheet"
+    },
+    {
+      "filename": "assets/monsters/slime/slime_sheet.png",
+      "category": "monster",
+      "dimensions": "128x32",
+      "frames": 4,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Green Slime 4-frame bounce spritesheet"
+    },
+    {
+      "filename": "assets/monsters/wolf/boar_sheet.png",
+      "category": "monster",
+      "dimensions": "128x32",
+      "frames": 4,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Wild Boar 4-frame spritesheet"
+    },
+    {
+      "filename": "assets/monsters/wolf/wolf_sheet.png",
+      "category": "monster",
+      "dimensions": "128x32",
+      "frames": 4,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Timber Wolf 4-frame spritesheet"
+    },
+    {
+      "filename": "assets/monsters/goblin/goblin_sheet.png",
+      "category": "monster",
+      "dimensions": "128x32",
+      "frames": 4,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Goblin Raider 4-frame spritesheet"
+    },
+    {
+      "filename": "assets/monsters/goblin/skeleton_sheet.png",
+      "category": "monster",
+      "dimensions": "128x32",
+      "frames": 4,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Ruins Skeleton 4-frame spritesheet"
+    },
+    {
+      "filename": "assets/monsters/goblin/orc_sheet.png",
+      "category": "monster",
+      "dimensions": "128x32",
+      "frames": 4,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Orc Vanguard 4-frame spritesheet"
+    },
+    {
+      "filename": "assets/monsters/boss/dark_knight_sheet.png",
+      "category": "boss",
+      "dimensions": "192x48",
+      "frames": 4,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Shadow Dark Knight Mini-Boss 48x48 spritesheet"
+    },
+    {
+      "filename": "assets/monsters/boss/dragon_sheet.png",
+      "category": "boss",
+      "dimensions": "256x64",
+      "frames": 4,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Ancient Crimson Dragon Boss 64x64 spritesheet"
+    },
+    {
+      "filename": "assets/items/weapons/wooden_sword.png",
+      "category": "item",
+      "dimensions": "32x32",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Weapon icon: wooden_sword"
+    },
+    {
+      "filename": "assets/items/weapons/iron_shortsword.png",
+      "category": "item",
+      "dimensions": "32x32",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Weapon icon: iron_shortsword"
+    },
+    {
+      "filename": "assets/items/weapons/forest_fang_blade.png",
+      "category": "item",
+      "dimensions": "32x32",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Weapon icon: forest_fang_blade"
+    },
+    {
+      "filename": "assets/items/weapons/goblin_cleaver.png",
+      "category": "item",
+      "dimensions": "32x32",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Weapon icon: goblin_cleaver"
+    },
+    {
+      "filename": "assets/items/weapons/ruin_knight_blade.png",
+      "category": "item",
+      "dimensions": "32x32",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Weapon icon: ruin_knight_blade"
+    },
+    {
+      "filename": "assets/items/weapons/shadowblade.png",
+      "category": "item",
+      "dimensions": "32x32",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Weapon icon: shadowblade"
+    },
+    {
+      "filename": "assets/items/weapons/dragonbone_greatsword.png",
+      "category": "item",
+      "dimensions": "32x32",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Weapon icon: dragonbone_greatsword"
+    },
+    {
+      "filename": "assets/items/armor/cloth_tunic.png",
+      "category": "item",
+      "dimensions": "32x32",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Armor/gear icon: cloth_tunic"
+    },
+    {
+      "filename": "assets/items/armor/leather_jerkin.png",
+      "category": "item",
+      "dimensions": "32x32",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Armor/gear icon: leather_jerkin"
+    },
+    {
+      "filename": "assets/items/armor/emerald_mail.png",
+      "category": "item",
+      "dimensions": "32x32",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Armor/gear icon: emerald_mail"
+    },
+    {
+      "filename": "assets/items/armor/obsidian_plate.png",
+      "category": "item",
+      "dimensions": "32x32",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Armor/gear icon: obsidian_plate"
+    },
+    {
+      "filename": "assets/items/armor/leather_cap.png",
+      "category": "item",
+      "dimensions": "32x32",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Armor/gear icon: leather_cap"
+    },
+    {
+      "filename": "assets/items/armor/iron_helm.png",
+      "category": "item",
+      "dimensions": "32x32",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Armor/gear icon: iron_helm"
+    },
+    {
+      "filename": "assets/items/armor/aether_crown.png",
+      "category": "item",
+      "dimensions": "32x32",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Armor/gear icon: aether_crown"
+    },
+    {
+      "filename": "assets/items/armor/wanderer_boots.png",
+      "category": "item",
+      "dimensions": "32x32",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Armor/gear icon: wanderer_boots"
+    },
+    {
+      "filename": "assets/items/armor/windrunner_greaves.png",
+      "category": "item",
+      "dimensions": "32x32",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Armor/gear icon: windrunner_greaves"
+    },
+    {
+      "filename": "assets/items/armor/wolf_tooth_amulet.png",
+      "category": "item",
+      "dimensions": "32x32",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Armor/gear icon: wolf_tooth_amulet"
+    },
+    {
+      "filename": "assets/items/potions/hp_potion_small.png",
+      "category": "item",
+      "dimensions": "32x32",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Potion/material icon: hp_potion_small"
+    },
+    {
+      "filename": "assets/items/potions/mp_potion_small.png",
+      "category": "item",
+      "dimensions": "32x32",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Potion/material icon: mp_potion_small"
+    },
+    {
+      "filename": "assets/items/potions/hp_potion_large.png",
+      "category": "item",
+      "dimensions": "32x32",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Potion/material icon: hp_potion_large"
+    },
+    {
+      "filename": "assets/items/potions/slime_gel.png",
+      "category": "item",
+      "dimensions": "32x32",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Potion/material icon: slime_gel"
+    },
+    {
+      "filename": "assets/items/potions/boar_tusk.png",
+      "category": "item",
+      "dimensions": "32x32",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Potion/material icon: boar_tusk"
+    },
+    {
+      "filename": "assets/items/potions/wolf_pelt.png",
+      "category": "item",
+      "dimensions": "32x32",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Potion/material icon: wolf_pelt"
+    },
+    {
+      "filename": "assets/items/potions/goblin_badge.png",
+      "category": "item",
+      "dimensions": "32x32",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Potion/material icon: goblin_badge"
+    },
+    {
+      "filename": "assets/items/potions/ancient_bone.png",
+      "category": "item",
+      "dimensions": "32x32",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Potion/material icon: ancient_bone"
+    },
+    {
+      "filename": "assets/items/potions/orc_iron_shard.png",
+      "category": "item",
+      "dimensions": "32x32",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Potion/material icon: orc_iron_shard"
+    },
+    {
+      "filename": "assets/items/potions/shadow_core.png",
+      "category": "item",
+      "dimensions": "32x32",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Potion/material icon: shadow_core"
+    },
+    {
+      "filename": "assets/items/potions/dragon_scale.png",
+      "category": "item",
+      "dimensions": "32x32",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Potion/material icon: dragon_scale"
+    },
+    {
+      "filename": "assets/ui/icons/chest_closed.png",
+      "category": "ui",
+      "dimensions": "32x32",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Treasure chest (closed)"
+    },
+    {
+      "filename": "assets/ui/icons/chest_open.png",
+      "category": "ui",
+      "dimensions": "32x32",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Treasure chest (open)"
+    },
+    {
+      "filename": "assets/ui/icons/loot_bag.png",
+      "category": "ui",
+      "dimensions": "24x24",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Ground loot pouch sprite"
+    },
+    {
+      "filename": "assets/ui/icons/gold_coin.png",
+      "category": "ui",
+      "dimensions": "24x24",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Gold currency icon"
+    },
+    {
+      "filename": "assets/ui/buttons/interact_e.png",
+      "category": "ui",
+      "dimensions": "24x24",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Floating [E] interaction prompt"
+    },
+    {
+      "filename": "assets/ui/panels/panel_frame.png",
+      "category": "ui",
+      "dimensions": "48x48",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Retro RPG dark-slate gold beveled panel frame"
+    },
+    {
+      "filename": "assets/effects/combat/slash_sheet.png",
+      "category": "effect",
+      "dimensions": "160x40",
+      "frames": 4,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "4-frame glowing sword slash arc VFX"
+    },
+    {
+      "filename": "assets/effects/magic/levelup_sheet.png",
+      "category": "effect",
+      "dimensions": "192x48",
+      "frames": 4,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "4-frame golden level-up pillar VFX"
+    },
+    {
+      "filename": "assets/effects/magic/boss_nova.png",
+      "category": "effect",
+      "dimensions": "64x64",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Boss AoE shockwave VFX"
+    },
+    {
+      "filename": "assets/ui/icons/click_marker.png",
+      "category": "ui",
+      "dimensions": "32x32",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "RO-style green ground click destination square"
+    },
+    {
+      "filename": "assets/ui/icons/target_ring.png",
+      "category": "ui",
+      "dimensions": "40x40",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "RO-style red monster lock-on ring"
+    },
+    {
+      "filename": "assets/ui/icons/emote_sheet.png",
+      "category": "ui",
+      "dimensions": "160x32",
+      "frames": 5,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "5-frame RO-style pixel emote bubbles (Hi, Heart, Cheer, Alert, Sweat)"
+    },
+    {
+      "filename": "assets/audio/sfx/sword_slash.wav",
+      "category": "audio_sfx",
+      "dimensions": "22050Hz mono WAV",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Sword swing SFX"
+    },
+    {
+      "filename": "assets/audio/sfx/hit.wav",
+      "category": "audio_sfx",
+      "dimensions": "22050Hz mono WAV",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Combat hit SFX"
+    },
+    {
+      "filename": "assets/audio/sfx/pickup.wav",
+      "category": "audio_sfx",
+      "dimensions": "22050Hz mono WAV",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Loot pickup SFX"
+    },
+    {
+      "filename": "assets/audio/sfx/level_up.wav",
+      "category": "audio_sfx",
+      "dimensions": "22050Hz mono WAV",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Level up fanfare SFX"
+    },
+    {
+      "filename": "assets/audio/sfx/ui_click.wav",
+      "category": "audio_sfx",
+      "dimensions": "22050Hz mono WAV",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "UI click SFX"
+    },
+    {
+      "filename": "assets/audio/music/town_theme.wav",
+      "category": "audio_music",
+      "dimensions": "22050Hz mono WAV",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Starting Town chiptune BGM loop"
+    },
+    {
+      "filename": "assets/audio/music/forest_theme.wav",
+      "category": "audio_music",
+      "dimensions": "22050Hz mono WAV",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Green Forest chiptune BGM loop"
+    },
+    {
+      "filename": "assets/audio/music/boss_theme.wav",
+      "category": "audio_music",
+      "dimensions": "22050Hz mono WAV",
+      "frames": 1,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Boss Battle chiptune BGM loop"
+    },
+    {
+      "filename": "assets/maps/starting-town.json",
+      "category": "map",
+      "dimensions": "32x28 tiles (32px)",
+      "frames": 6,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Tiled JSON map (starting-town) with 6 separated layers"
+    },
+    {
+      "filename": "assets/maps/forest.json",
+      "category": "map",
+      "dimensions": "36x32 tiles (32px)",
+      "frames": 6,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Tiled JSON map (forest) with 6 separated layers"
+    },
+    {
+      "filename": "assets/maps/dungeon.json",
+      "category": "map",
+      "dimensions": "32x28 tiles (32px)",
+      "frames": 6,
+      "source": "Original Procedural 16-Bit Pixel Art (Bond World Studio)",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Tiled JSON map (dungeon) with 6 separated layers"
+    },
+    {
+      "filename": "assets/ui/panels/panel_frame_gold.png",
+      "category": "ui_2026",
+      "dimensions": "64x64",
+      "frames": 1,
+      "source": "BOND WORLD ONLINE \u2014 UI Design Studio 2026",
+      "license": "Original \u2014 Project Owned",
+      "usage": "9-slice ornate metallic gold-bronze RPG panel frame"
+    },
+    {
+      "filename": "assets/ui/panels/slot_frame.png",
+      "category": "ui_2026",
+      "dimensions": "44x44",
+      "frames": 1,
+      "source": "BOND WORLD ONLINE \u2014 UI Design Studio 2026",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Recessed embossed 44x44 inventory/skill slot"
+    },
+    {
+      "filename": "assets/ui/panels/portrait_bezel.png",
+      "category": "ui_2026",
+      "dimensions": "60x60",
+      "frames": 1,
+      "source": "BOND WORLD ONLINE \u2014 UI Design Studio 2026",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Ornate gold-sapphire hero portrait bezel"
+    },
+    {
+      "filename": "assets/ui/buttons/btn_rpg_default.png",
+      "category": "ui_2026",
+      "dimensions": "64x48",
+      "frames": 1,
+      "source": "BOND WORLD ONLINE \u2014 UI Design Studio 2026",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Dimensional RPG button (default state)"
+    },
+    {
+      "filename": "assets/ui/buttons/btn_rpg_hover.png",
+      "category": "ui_2026",
+      "dimensions": "64x48",
+      "frames": 1,
+      "source": "BOND WORLD ONLINE \u2014 UI Design Studio 2026",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Dimensional RPG button (hover state)"
+    },
+    {
+      "filename": "assets/ui/buttons/btn_rpg_pressed.png",
+      "category": "ui_2026",
+      "dimensions": "64x48",
+      "frames": 1,
+      "source": "BOND WORLD ONLINE \u2014 UI Design Studio 2026",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Dimensional RPG button (pressed state)"
+    },
+    {
+      "filename": "assets/ui/buttons/btn_rpg_active.png",
+      "category": "ui_2026",
+      "dimensions": "64x48",
+      "frames": 1,
+      "source": "BOND WORLD ONLINE \u2014 UI Design Studio 2026",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Dimensional RPG button (active state)"
+    },
+    {
+      "filename": "assets/ui/icons/ui_slash.png",
+      "category": "ui_2026",
+      "dimensions": "24x24",
+      "frames": 1,
+      "source": "BOND WORLD ONLINE \u2014 UI Design Studio 2026",
+      "license": "Original \u2014 Project Owned",
+      "usage": "HUD Attack / Slash icon"
+    },
+    {
+      "filename": "assets/ui/icons/ui_talk.png",
+      "category": "ui_2026",
+      "dimensions": "24x24",
+      "frames": 1,
+      "source": "BOND WORLD ONLINE \u2014 UI Design Studio 2026",
+      "license": "Original \u2014 Project Owned",
+      "usage": "HUD Interact / Talk icon"
+    },
+    {
+      "filename": "assets/ui/icons/ui_sit.png",
+      "category": "ui_2026",
+      "dimensions": "24x24",
+      "frames": 1,
+      "source": "BOND WORLD ONLINE \u2014 UI Design Studio 2026",
+      "license": "Original \u2014 Project Owned",
+      "usage": "HUD Sit / Rest recovery icon"
+    },
+    {
+      "filename": "assets/ui/icons/ui_emote.png",
+      "category": "ui_2026",
+      "dimensions": "24x24",
+      "frames": 1,
+      "source": "BOND WORLD ONLINE \u2014 UI Design Studio 2026",
+      "license": "Original \u2014 Project Owned",
+      "usage": "HUD Emotes icon"
+    },
+    {
+      "filename": "assets/ui/icons/ui_bag.png",
+      "category": "ui_2026",
+      "dimensions": "24x24",
+      "frames": 1,
+      "source": "BOND WORLD ONLINE \u2014 UI Design Studio 2026",
+      "license": "Original \u2014 Project Owned",
+      "usage": "HUD Inventory Bag icon"
+    },
+    {
+      "filename": "assets/ui/icons/ui_stats.png",
+      "category": "ui_2026",
+      "dimensions": "24x24",
+      "frames": 1,
+      "source": "BOND WORLD ONLINE \u2014 UI Design Studio 2026",
+      "license": "Original \u2014 Project Owned",
+      "usage": "HUD Character Status & Equipment icon"
+    },
+    {
+      "filename": "assets/ui/icons/ui_quest.png",
+      "category": "ui_2026",
+      "dimensions": "24x24",
+      "frames": 1,
+      "source": "BOND WORLD ONLINE \u2014 UI Design Studio 2026",
+      "license": "Original \u2014 Project Owned",
+      "usage": "HUD Quest Scroll icon"
+    },
+    {
+      "filename": "assets/ui/icons/ui_map.png",
+      "category": "ui_2026",
+      "dimensions": "24x24",
+      "frames": 1,
+      "source": "BOND WORLD ONLINE \u2014 UI Design Studio 2026",
+      "license": "Original \u2014 Project Owned",
+      "usage": "HUD World Map icon"
+    },
+    {
+      "filename": "assets/ui/icons/ui_party.png",
+      "category": "ui_2026",
+      "dimensions": "24x24",
+      "frames": 1,
+      "source": "BOND WORLD ONLINE \u2014 UI Design Studio 2026",
+      "license": "Original \u2014 Project Owned",
+      "usage": "HUD Party Interface icon"
+    },
+    {
+      "filename": "assets/ui/icons/ui_settings.png",
+      "category": "ui_2026",
+      "dimensions": "24x24",
+      "frames": 1,
+      "source": "BOND WORLD ONLINE \u2014 UI Design Studio 2026",
+      "license": "Original \u2014 Project Owned",
+      "usage": "HUD Settings Gear icon"
+    },
+    {
+      "filename": "assets/ui/panels/header_ornament.svg",
+      "category": "ui_2026_svg",
+      "dimensions": "320x14",
+      "frames": 1,
+      "source": "BOND WORLD ONLINE \u2014 UI Design Studio 2026",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Scalable SVG ornate bronze-sapphire modal header divider"
+    },
+    {
+      "filename": "assets/ui/panels/corner_filigree.svg",
+      "category": "ui_2026_svg",
+      "dimensions": "24x24",
+      "frames": 1,
+      "source": "BOND WORLD ONLINE \u2014 UI Design Studio 2026",
+      "license": "Original \u2014 Project Owned",
+      "usage": "Scalable SVG metallic pixel corner filigree"
+    }
+  ],
+  "uiDesignSystem": "BOND WORLD ONLINE \u2014 UI DESIGN SYSTEM 2026"
+}

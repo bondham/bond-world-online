@@ -1,0 +1,67 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Account {
+  id           String      @id @default(cuid())
+  username     String      @unique
+  email        String      @unique
+  passwordHash String
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  characters   Character[]
+}
+
+model Character {
+  id              String          @id @default(cuid())
+  accountId       String
+  account         Account         @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  name            String          @unique
+  appearance      Json            @default("{}")
+  zoneId          String          @default("starting_town")
+  posX            Float           @default(384)
+  posY            Float           @default(384)
+  level           Int             @default(1)
+  exp             Int             @default(0)
+  hp              Int             @default(100)
+  maxHp           Int             @default(100)
+  mp              Int             @default(50)
+  maxMp           Int             @default(50)
+  strength        Int             @default(10)
+  agility         Int             @default(10)
+  intelligence    Int             @default(10)
+  attributePoints Int             @default(0)
+  gold            Int             @default(50)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  inventory       InventoryItem[]
+  quests          QuestProgress[]
+}
+
+model InventoryItem {
+  id          String    @id @default(cuid())
+  characterId String
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  itemId      String
+  quantity    Int       @default(1)
+  equipped    Boolean   @default(false)
+  slot        String?
+  createdAt   DateTime  @default(now())
+}
+
+model QuestProgress {
+  id          String    @id @default(cuid())
+  characterId String
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  questId     String
+  state       String    @default("in_progress")
+  progress    Json      @default("{}")
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([characterId, questId])
+}
