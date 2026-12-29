@@ -1,0 +1,12 @@
+# Shared Components
+- **Panel:** layered dark surface, restrained border, optional pixel corners; clear header and close action.
+- **Button:** primary gold, secondary raised dark, ghost, danger. States: default, hover, focus, pressed, disabled, loading. Touch target ideally ≥44×44 CSS px.
+- **Icon button:** consistent sprite family, accessible name/tooltip, generous hit area.
+- **Progress bar:** semantic colors for health/mana/stamina/XP; show numbers when useful; do not rely on color alone.
+- **Tooltip:** desktop hover/focus; mobile tap/long-press; never hide essential information exclusively in hover.
+- **Tabs:** clear active state and keyboard navigation.
+- **Modal/drawer:** focus management, obvious close, Escape/back where safe; mobile sheet or full-screen.
+- **Inventory item:** readable silhouette, stack count, rarity frame plus non-color cue, equipped/locked/selected states.
+- **Quest entry:** title, state, objective progress, tracking action, progressive detail.
+- **Dialog choice:** large hit area and clear hover/focus/selected state.
+- **Map markers:** consistent symbols for player, party, quest, NPC, POI, and danger, plus a legend.
