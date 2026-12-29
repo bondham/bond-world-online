@@ -27,7 +27,7 @@ export class BootScene extends Phaser.Scene {
       label.destroy();
     });
 
-    const v = '?v=3';
+    const v = '?v=6';
 
     // Master 32x32 pixel-art tileset
     this.load.image('world-tiles', `/assets/tilesets/world_tileset.png${v}`);

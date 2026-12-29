@@ -69,6 +69,7 @@ export class Player {
   private sitRegenTimer = 0;
   private emoteBubble: Phaser.GameObjects.Image | null = null;
   private emoteHideTimer?: Phaser.Time.TimerEvent;
+  private shadow: Phaser.GameObjects.Ellipse;
 
   constructor(
     scene: Phaser.Scene,
@@ -79,6 +80,8 @@ export class Player {
     this.scene = scene;
     this.audio = audio;
     this.state = createInitialPlayerState(x, y);
+
+    this.shadow = scene.add.ellipse(x, y + 13, 20, 8, 0x0a0e1a, 0.42).setDepth(6);
 
     this.sprite = scene.physics.add.sprite(x, y, 'hero', 16);
     this.sprite.setDepth(10);
@@ -312,6 +315,7 @@ export class Player {
     this.state.x = Math.round(this.sprite.x);
     this.state.y = Math.round(this.sprite.y);
     const labelOffset = this.posture === 'sit' ? 18 : 22;
+    this.shadow.setPosition(this.sprite.x, this.sprite.y + 13);
     this.nameLabel.setPosition(this.sprite.x, this.sprite.y - labelOffset);
     if (this.emoteBubble) {
       this.emoteBubble.setPosition(this.sprite.x, this.sprite.y - 38);

@@ -151,7 +151,7 @@ export class HudController {
   }
 
   private renderShell(): void {
-    const v = '?v=5';
+    const v = '?v=6';
     this.root.innerHTML = `
       <!-- Top-Left Player Card (PAGE 01 — Canva Portrait Frame) -->
       <div class="retro-panel hud-player-card">
@@ -378,7 +378,7 @@ export class HudController {
   }
 
   public openEntryOverlay(): void {
-    const v = '?v=5';
+    const v = '?v=6';
     const currentName = this.latestPlayer?.name ?? 'Bond';
     const currentLv = this.latestPlayer?.level ?? 1;
     const titles = [

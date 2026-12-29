@@ -37,36 +37,40 @@ body,
   z-index: 10;
 }
 
+#hud-root::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 48%, rgba(0, 0, 0, 0) 58%, rgba(6, 10, 22, 0.44) 100%);
+  z-index: -1;
+}
+
 /* ============================================================
-   NEXT-GEN PIXEL ART 2026 — DIMENSIONAL METALLIC RPG PANELS
+   NEXT-GEN PIXEL ART 2026 — CANVA 9-SLICE CARVED WOOD & GOLD PANELS
    ============================================================ */
 .retro-panel {
   pointer-events: auto;
   position: relative;
-  background: linear-gradient(180deg, var(--surface-top) 0%, var(--surface-bot) 100%);
-  border: 2px solid var(--gold-mid);
-  box-shadow: var(--shadow-panel);
-  border-radius: 3px;
-}
-
-.retro-panel::before {
-  content: '';
-  position: absolute;
-  inset: -1px;
-  pointer-events: none;
-  border: 1px solid rgba(255, 227, 138, 0.22);
-  border-radius: 3px;
+  background: linear-gradient(180deg, rgba(20, 28, 48, 0.96) 0%, rgba(11, 16, 30, 0.97) 100%);
+  border: 12px solid transparent;
+  border-image-source: url('/assets/ui/canva/canva_panel_9slice.png?v=6');
+  border-image-slice: 34 fill;
+  border-image-width: 15px;
+  border-image-outset: 3px;
+  border-image-repeat: stretch;
+  filter: drop-shadow(0 10px 20px rgba(3, 6, 15, 0.85));
 }
 
 /* Top-Left Player Card (PAGE 01) */
 .hud-player-card {
   position: absolute;
-  top: 12px;
-  left: 12px;
+  top: 14px;
+  left: 14px;
   display: flex;
-  gap: 10px;
-  padding: 9px 11px;
-  width: 304px;
+  gap: 11px;
+  padding: 6px 8px;
+  width: 326px;
 }
 
 .hud-portrait-wrap {
@@ -278,21 +282,22 @@ body,
 /* Top-Right Minimap & Zone (PAGE 06) */
 .hud-minimap-card {
   position: absolute;
-  top: 12px;
-  right: 12px;
-  padding: 7px;
-  width: 184px;
+  top: 14px;
+  right: 14px;
+  padding: 5px 6px;
+  width: 224px;
 }
 
 .hud-zone-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   font-size: 10px;
   font-weight: 700;
   margin-bottom: 5px;
   color: var(--text-gold);
+  white-space: nowrap;
 }
 
 .zone-badge {
@@ -315,8 +320,8 @@ body,
 
 #minimap-canvas {
   display: block;
-  width: 166px;
-  height: 116px;
+  width: 100%;
+  height: 118px;
   border: 2px solid #35476e;
   box-shadow: var(--shadow-slot);
   image-rendering: pixelated;
@@ -333,9 +338,9 @@ body,
 /* Bottom-Left Chat Window (PAGE 08) */
 .hud-chat {
   position: absolute;
-  bottom: 12px;
-  left: 12px;
-  width: min(306px, 28vw);
+  bottom: 14px;
+  left: 14px;
+  width: min(262px, 21vw);
   display: flex;
   flex-direction: column;
 }
@@ -427,73 +432,72 @@ body,
   transform: translateY(1px);
 }
 
-/* Bottom-Center Dimensional Action Bar (PAGE 05) */
+/* Bottom-Center Dimensional Action Bar (PAGE 05 — Canva Hammered-Iron Slots) */
 .hud-action-bar {
   position: absolute;
-  bottom: 12px;
+  bottom: 14px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
   gap: 5px;
-  padding: 6px 8px;
+  padding: 4px 6px;
 }
 
 .action-btn {
   pointer-events: auto;
   position: relative;
-  min-width: 50px;
-  height: 50px;
-  background: linear-gradient(180deg, #29385c 0%, #172038 100%);
-  border: 2px solid #8c6b35;
-  box-shadow: var(--shadow-btn);
-  color: var(--text-primary);
+  min-width: 54px;
+  height: 54px;
+  background: url('/assets/ui/canva/canva_slot_frame.png?v=6') center / 100% 100% no-repeat;
+  border: none;
+  color: var(--text-gold);
   font-family: var(--font-thai);
   font-size: 9px;
   font-weight: 700;
+  text-shadow: 0 1px 2px #000;
   cursor: pointer;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 1px;
-  padding: 3px 5px;
-  border-radius: 2px;
-  transition: transform 0.08s ease, border-color 0.12s ease, background 0.12s ease;
+  padding: 5px 6px;
+  transition: transform 0.08s ease, filter 0.12s ease;
 }
 
 .action-btn:hover {
-  border-color: var(--gold-hi);
-  background: linear-gradient(180deg, #384d7d 0%, #202d4f 100%);
+  filter: brightness(1.22) drop-shadow(0 0 6px rgba(255, 227, 138, 0.55));
   transform: translateY(-2px);
 }
 
 .action-btn:active {
   transform: translateY(1px);
-  box-shadow: var(--shadow-slot);
+  filter: brightness(0.92);
 }
 
 .action-btn.active {
-  border-color: var(--gold-hi);
-  background: linear-gradient(180deg, #563b87 0%, #2d1e4d 100%);
-  box-shadow: 0 0 10px rgba(255, 227, 138, 0.35), var(--shadow-btn);
+  filter: brightness(1.2) drop-shadow(0 0 8px rgba(92, 214, 255, 0.75));
+  color: #ffffff;
 }
 
 .action-btn:disabled {
-  opacity: 0.45;
+  opacity: 0.42;
+  filter: grayscale(0.8);
   cursor: not-allowed;
 }
 
 .action-icon {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
 }
 
 .action-key {
   position: absolute;
-  top: 2px;
-  left: 3px;
+  top: 5px;
+  left: 6px;
   font-family: 'Silkscreen', monospace;
   font-size: 7px;
   color: var(--gold-hi);
@@ -502,8 +506,8 @@ body,
 
 .action-qty {
   position: absolute;
-  top: 2px;
-  right: 3px;
+  top: 5px;
+  right: 6px;
   font-family: 'Silkscreen', monospace;
   font-size: 8px;
   color: #7df5a8;
@@ -683,29 +687,28 @@ body,
 .inv-slot {
   position: relative;
   aspect-ratio: 1;
-  background: var(--surface-slot);
-  border: 2px solid #35476e;
-  box-shadow: var(--shadow-slot);
-  border-radius: 2px;
+  background: url('/assets/ui/canva/canva_slot_frame.png?v=6') center / 100% 100% no-repeat;
+  border: 2px solid transparent;
+  border-radius: 3px;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: border-color 0.1s ease, background 0.1s ease, transform 0.08s ease;
+  transition: border-color 0.1s ease, filter 0.1s ease, transform 0.08s ease;
 }
 
 .inv-slot.empty {
-  opacity: 0.55;
+  opacity: 0.65;
   cursor: default;
 }
 
 .inv-slot.filled:hover {
-  background: var(--surface-slot-hover);
+  filter: brightness(1.22);
   transform: translateY(-1px);
 }
 
 .inv-slot.selected {
-  box-shadow: 0 0 0 2px var(--gold-hi), 0 0 12px rgba(255, 227, 138, 0.45), var(--shadow-slot);
+  box-shadow: 0 0 0 2px var(--gold-hi), 0 0 14px rgba(255, 227, 138, 0.6);
 }
 
 .inv-slot img {

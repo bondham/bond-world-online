@@ -197,6 +197,7 @@ export class WorldScene extends Phaser.Scene {
 
     this.spawnNpcsAndChests();
     this.spawnMonsters();
+    this.spawnAtmosphericEffects(mapPixelW, mapPixelH);
 
     // RO Green Tile Click Marker & Red Monster Lock-On Ring
     this.clickMarker = this.add
@@ -472,6 +473,34 @@ export class WorldScene extends Phaser.Scene {
     return null;
   }
 
+  private spawnAtmosphericEffects(mapPixelW: number, mapPixelH: number): void {
+    // Soft glowing golden sun-mote / firefly particle texture
+    if (!this.textures.exists('ambient_spark')) {
+      const g = this.make.graphics({ x: 0, y: 0 });
+      g.fillStyle(0xffe999, 0.35);
+      g.fillCircle(6, 6, 6);
+      g.fillStyle(0xfff6d1, 0.9);
+      g.fillCircle(6, 6, 2.5);
+      g.generateTexture('ambient_spark', 12, 12);
+      g.destroy();
+    }
+
+    // Gentle floating golden fireflies / pollen across the sunlit world
+    const emitter = this.add.particles(0, 0, 'ambient_spark', {
+      x: { min: 0, max: mapPixelW },
+      y: { min: 0, max: mapPixelH },
+      lifespan: { min: 4500, max: 8500 },
+      speedX: { min: -10, max: 14 },
+      speedY: { min: -12, max: -3 },
+      scale: { start: 0.25, end: 0.75 },
+      alpha: { start: 0, end: 0.65, ease: 'Sine.easeInOut' },
+      quantity: 2,
+      frequency: 160,
+      blendMode: 'ADD',
+    });
+    emitter.setDepth(18);
+  }
+
   private spawnNpcsAndChests(): void {
     const npcTextureByRole: Record<string, string> = {
       'Quest Giver': 'npc_guide',
@@ -497,6 +526,7 @@ export class WorldScene extends Phaser.Scene {
 
       if (item.type === 'npc') {
         const texKey = npcTextureByRole[item.role ?? ''] ?? 'npc_guide';
+        this.add.ellipse(x, y + 13, 20, 8, 0x0a0e1a, 0.42).setDepth(6);
         const npcSprite = this.add.sprite(x, y, texKey, 0).setDepth(9);
         if (this.anims.exists(`${texKey}-idle`)) {
           npcSprite.play(`${texKey}-idle`);
