@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { BootScene } from '../scenes/BootScene';
 import { WorldScene } from '../scenes/WorldScene';
 import { HudController } from '../ui/HudController';
+import { SaveSystem } from '../systems/SaveSystem';
+import { signInWithGoogle, signOutGoogle, subscribeAuth } from '../firebase';
 
 export function startBondWorldGame(): {
   game: Phaser.Game;
@@ -42,9 +44,51 @@ export function startBondWorldGame(): {
     onDepositBank: (uid) => worldScene.depositBankItem(uid),
     onWithdrawBank: (uid) => worldScene.withdrawBankItem(uid),
     onFastTravel: (regionId) => worldScene.fastTravelToRegion(regionId),
+    onSaveGame: async () => {
+      if (!worldScene.player) return;
+      const res = await SaveSystem.saveCloud(worldScene.player.state);
+      hud.showToast(res.message, res.ok ? 'quest' : 'default');
+      worldScene.pushChat('system', 'ระบบเซฟ', res.message);
+    },
+    onLoadGame: async () => {
+      const res = await SaveSystem.loadCloud();
+      if (res.ok && res.state) {
+        worldScene.loadSavedPlayerState(res.state);
+        hud.showToast(res.message, 'quest');
+      } else {
+        hud.showToast(res.message, 'default');
+      }
+    },
+    onSignInGoogle: async () => {
+      try {
+        const user = await signInWithGoogle();
+        hud.setAuthUser(user.displayName || user.email || 'ผู้กล้า Google', user.email || '');
+        hud.showToast(`เข้าสู่ระบบ Google แล้ว (${user.displayName || user.email}) — เชื่อมต่อ PostgreSQL Cloud พร้อมใช้งาน!`, 'quest');
+        const loaded = await SaveSystem.loadCloud();
+        if (loaded.ok && loaded.state && worldScene.player) {
+          worldScene.loadSavedPlayerState(loaded.state);
+          hud.showToast(loaded.message, 'quest');
+        }
+      } catch (err) {
+        hud.showToast(`เข้าสู่ระบบ Google ไม่สำเร็จ: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    },
+    onSignOutGoogle: async () => {
+      await signOutGoogle();
+      hud.setAuthUser(null, null);
+      hud.showToast('ออกจากระบบ Google แล้ว (กลับสู่โหมด Local Save)');
+    },
     onDialogueClosed: () => {
       worldScene.setInputBlocked(false);
     },
+  });
+
+  subscribeAuth((user) => {
+    if (user) {
+      hud.setAuthUser(user.displayName || user.email || 'ผู้กล้า Google', user.email || '');
+    } else {
+      hud.setAuthUser(null, null);
+    }
   });
 
   worldScene.setCallbacks({

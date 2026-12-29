@@ -8,6 +8,7 @@ import {
   TILE_SIZE,
   type ChatMessage,
   type EquipmentSlot,
+  type PlayerState,
   type WorldInteractable,
 } from '@bond-world/shared';
 import { Monster } from '../entities/Monster';
@@ -20,6 +21,7 @@ import { buildInitialWorldMap, type BuiltWorldMap } from '../systems/MapBuilder'
 import { NpcServiceSystem } from '../systems/NpcServiceSystem';
 import { ProgressionSystem } from '../systems/ProgressionSystem';
 import { QuestSystem } from '../systems/QuestSystem';
+import { SaveSystem } from '../systems/SaveSystem';
 
 export interface ActiveBossHudInfo {
   name: string;
@@ -226,6 +228,17 @@ export class WorldScene extends Phaser.Scene {
 
     this.callbacks?.onMapReady(this.worldMap);
     this.emitZoneAndState(true);
+
+    // Periodic 30-second Auto-Save (PostgreSQL Cloud when signed in + Local backup)
+    this.time.addEvent({
+      delay: 30000,
+      loop: true,
+      callback: () => {
+        if (this.player) {
+          void SaveSystem.saveCloud(this.player.state);
+        }
+      },
+    });
     this.pushChat(
       'system',
       'ระบบ',
@@ -1398,6 +1411,34 @@ export class WorldScene extends Phaser.Scene {
       activeBoss,
       selectedTarget,
       this.player.isSitting()
+    );
+  }
+
+  public loadSavedPlayerState(saved: PlayerState): void {
+    if (!this.player) return;
+    this.clearMouseTargets();
+    this.player.state = structuredClone(saved);
+    const mapPixelW = this.worldMap.width * TILE_SIZE;
+    const mapPixelH = this.worldMap.height * TILE_SIZE;
+    const safeX = Phaser.Math.Clamp(saved.x || 384, TILE_SIZE, mapPixelW - TILE_SIZE);
+    const safeY = Phaser.Math.Clamp(saved.y || 384, TILE_SIZE, mapPixelH - TILE_SIZE);
+    this.player.sprite.setPosition(safeX, safeY);
+    this.player.state.x = Math.round(safeX);
+    this.player.state.y = Math.round(safeY);
+    this.player.nameLabel.setText(`${this.player.state.name} Lv.${this.player.state.level}`);
+
+    // Update opened chest textures
+    for (const chestId of this.player.state.openedChests ?? []) {
+      const sprite = this.chestSprites.get(chestId);
+      if (sprite) sprite.setTexture('chest_open');
+    }
+
+    this.lastZoneId = '';
+    this.emitZoneAndState(true);
+    this.pushChat(
+      'system',
+      'ระบบเซฟ',
+      `โหลดข้อมูลตัวละคร "${this.player.state.name}" (Lv.${this.player.state.level}, ${this.player.state.gold} G) สำเร็จ!`
     );
   }
 }

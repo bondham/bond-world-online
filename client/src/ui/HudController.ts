@@ -99,6 +99,10 @@ export interface HudActions {
   onDepositBank?: (uid: string) => void;
   onWithdrawBank?: (uid: string) => void;
   onFastTravel?: (regionId: string) => void;
+  onSaveGame?: () => void | Promise<void>;
+  onLoadGame?: () => void | Promise<void>;
+  onSignInGoogle?: () => void | Promise<void>;
+  onSignOutGoogle?: () => void | Promise<void>;
   onDialogueClosed: () => void;
 }
 
@@ -120,6 +124,8 @@ export class HudController {
   private currentZoom = 1.5;
   private isMuted = false;
   private selectedTitle = 'อัศวินดาบแห่งบอนด์';
+  private authUserName: string | null = null;
+  private authUserEmail: string | null = null;
 
   // DOM refs
   private hpFill!: HTMLElement;
@@ -388,6 +394,17 @@ export class HudController {
     });
   }
 
+  public setAuthUser(name: string | null, email: string | null): void {
+    this.authUserName = name;
+    this.authUserEmail = email;
+    if (!this.entryOverlayEl.classList.contains('hidden')) {
+      this.openEntryOverlay();
+    }
+    if (this.activePanel === 'settings') {
+      this.renderActiveModal();
+    }
+  }
+
   public openEntryOverlay(): void {
     const v = '?v=6';
     const currentName = this.latestPlayer?.name ?? 'Bond';
@@ -405,7 +422,7 @@ export class HudController {
         <div class="entry-title">BOND WORLD ONLINE</div>
         <div class="entry-subtitle">
           <span class="entry-realm-dot"></span>
-          <span>เซิร์ฟเวอร์: Asia-Southeast1 · ออนไลน์ · UI 2026</span>
+          <span>${this.authUserName ? `PostgreSQL Cloud ✓ (${this.authUserName})` : 'PostgreSQL Cloud Save · เข้าสู่ระบบ Google หรือเล่นทันที'}</span>
         </div>
         <img src="/assets/ui/canva/canva_header_ornament.png${v}" class="modal-divider" alt="" />
 
@@ -435,6 +452,15 @@ export class HudController {
             .join('')}
         </div>
 
+        <div style="display:flex;gap:8px;width:100%">
+          ${
+            this.authUserName
+              ? `<button type="button" class="retro-btn" id="entry-load-btn" style="flex:1;padding:8px">☁ โหลดเซฟ PostgreSQL</button>`
+              : `<button type="button" class="retro-btn" id="entry-google-btn" style="flex:1;padding:8px;border-color:#5cd6ff;color:#9eeeff">🔐 เข้าสู่ระบบ Google (Cloud Save)</button>`
+          }
+          <button type="button" class="retro-btn" id="entry-local-load-btn" style="padding:8px">💾 โหลดเซฟ</button>
+        </div>
+
         <button type="button" class="entry-cta" id="entry-start-btn">เข้าสู่โลกบอนด์เวิลด์ ▶</button>
       </div>
     `;
@@ -448,6 +474,21 @@ export class HudController {
         }
         this.openEntryOverlay();
       });
+    });
+
+    this.entryOverlayEl.querySelector('#entry-google-btn')?.addEventListener('click', () => {
+      void this.actions.onSignInGoogle?.();
+    });
+
+    const loadAndEnter = async () => {
+      await this.actions.onLoadGame?.();
+      this.entryOverlayEl.classList.add('hidden');
+    };
+    this.entryOverlayEl.querySelector('#entry-load-btn')?.addEventListener('click', () => {
+      void loadAndEnter();
+    });
+    this.entryOverlayEl.querySelector('#entry-local-load-btn')?.addEventListener('click', () => {
+      void loadAndEnter();
     });
 
     const enterWorld = () => {
@@ -1343,12 +1384,41 @@ export class HudController {
             <input id="set-zoom-range" class="setting-range" type="range" min="12" max="20" value="${Math.round(this.currentZoom * 10)}" />
           </div>
           <div class="setting-row">
+            <span>บัญชี PostgreSQL Cloud Save</span>
+            <div style="display:flex;gap:6px;align-items:center">
+              ${
+                this.authUserName
+                  ? `<span style="font-size:10px;color:#6ef29c">${this.authUserEmail || this.authUserName}</span><button class="retro-btn" id="set-signout-btn">ออกระบบ</button>`
+                  : `<button class="retro-btn" id="set-signin-btn" style="border-color:#5cd6ff;color:#9eeeff">เข้าสู่ระบบ Google</button>`
+              }
+            </div>
+          </div>
+          <div class="setting-row">
+            <span>บันทึก / โหลดเกม (Auto-Save ทุก 30 วิ)</span>
+            <div style="display:flex;gap:6px">
+              <button class="retro-btn" id="set-save-btn" style="border-color:#6ef29c;color:#6ef29c">💾 บันทึกเกม</button>
+              <button class="retro-btn" id="set-load-btn">☁ โหลดเซฟ</button>
+            </div>
+          </div>
+          <div class="setting-row">
             <span>หน้าล็อกอิน & เลือกตัวละคร</span>
             <button class="retro-btn" id="set-entry-btn">เปิดหน้าเลือกตัวละคร</button>
           </div>
         </div>
       `;
 
+      this.modalEl.querySelector('#set-signin-btn')?.addEventListener('click', () => {
+        void this.actions.onSignInGoogle?.();
+      });
+      this.modalEl.querySelector('#set-signout-btn')?.addEventListener('click', () => {
+        void this.actions.onSignOutGoogle?.();
+      });
+      this.modalEl.querySelector('#set-save-btn')?.addEventListener('click', () => {
+        void this.actions.onSaveGame?.();
+      });
+      this.modalEl.querySelector('#set-load-btn')?.addEventListener('click', () => {
+        void this.actions.onLoadGame?.();
+      });
       this.modalEl.querySelector('#set-entry-btn')?.addEventListener('click', () => {
         this.closeModal();
         this.openEntryOverlay();

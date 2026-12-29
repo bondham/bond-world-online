@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@bond-world/shared": "*",
+    "firebase": "13.5.0-eap-sql.75952e77f",
     "phaser": "^3.88.2"
   },
   "devDependencies": {
