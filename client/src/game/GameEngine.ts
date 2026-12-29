@@ -25,10 +25,14 @@ export function startBondWorldGame(): {
     onSetVolume: (vol) => worldScene.audio.setVolume(vol),
     onSetCameraZoom: (zoom) => worldScene.setCameraZoom(zoom),
     onRenameHero: (name) => worldScene.renameHero(name),
-    onSendChat: (text) => {
-      if (!worldScene.player) return;
-      worldScene.pushChat('local', worldScene.player.state.name, text);
-    },
+    onSendChat: (text) => worldScene.sendOnlineChat(text),
+    onCreateParty: () => worldScene.network.createParty(),
+    onJoinParty: (codeOrId) => worldScene.network.joinParty(codeOrId),
+    onLeaveParty: () => worldScene.network.leaveParty(),
+    onCreateGuild: (name, tag) => worldScene.network.createGuild(name, tag),
+    onJoinGuild: (guildId) => worldScene.network.joinGuild(guildId),
+    onLeaveGuild: () => worldScene.network.leaveGuild(),
+    onTogglePvp: (enabled) => worldScene.network.togglePvp(enabled),
     onUseQuickSlot: (slot) => worldScene.useQuickSlot(slot),
     onUseItem: (uid) => worldScene.useInventoryItem(uid),
     onEquipItem: (uid) => worldScene.equipInventoryItem(uid),
@@ -122,6 +126,7 @@ export function startBondWorldGame(): {
     onDialogueAdvance: () => hud.advanceDialogue(),
     onTogglePanel: (panel) => hud.togglePanel(panel),
     onFocusChat: () => hud.focusChat(),
+    onSocialUpdate: (social) => hud.updateSocialState(social),
   });
 
   const config: Phaser.Types.Core.GameConfig = {

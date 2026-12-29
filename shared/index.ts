@@ -1,5 +1,6 @@
 export * from './types/game.ts';
 export * from './types/questEngine.ts';
+export * from './types/multiplayer.ts';
 export * from './constants/world.ts';
 export * from './constants/items.ts';
 export * from './constants/monsters.ts';

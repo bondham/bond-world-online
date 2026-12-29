@@ -8,13 +8,15 @@ import {
   TILE_SIZE,
   type ChatMessage,
   type EquipmentSlot,
+  type OnlinePlayerSnapshot,
+  type OnlineSocialState,
   type PlayerState,
   type WorldInteractable,
 } from '@bond-world/shared';
 import { Monster } from '../entities/Monster';
 import { Player, type EmoteType } from '../entities/Player';
 import { WorldItemDrop } from '../entities/WorldItemDrop';
-import { LocalNetworkClient, type NetworkClient } from '../network/NetworkClient';
+import { OnlineNetworkClient } from '../network/NetworkClient';
 import { AudioSystem } from '../systems/AudioSystem';
 import { InventorySystem } from '../systems/InventorySystem';
 import { buildInitialWorldMap, type BuiltWorldMap } from '../systems/MapBuilder';
@@ -68,6 +70,7 @@ export interface WorldCallbacks {
       | 'settings'
   ) => void;
   onFocusChat: () => void;
+  onSocialUpdate?: (state: OnlineSocialState) => void;
 }
 
 const MONSTER_SPAWNS: Array<{ templateId: string; tx: number; ty: number }> = [
@@ -103,11 +106,21 @@ const MONSTER_SPAWNS: Array<{ templateId: string; tx: number; ty: number }> = [
   { templateId: 'dragon', tx: 103, ty: 61 },
 ];
 
+interface RemotePlayerEntity {
+  id: string;
+  sprite: Phaser.GameObjects.Sprite;
+  shadow: Phaser.GameObjects.Ellipse;
+  label: Phaser.GameObjects.Text;
+  targetX: number;
+  targetY: number;
+  snapshot: OnlinePlayerSnapshot;
+}
+
 export class WorldScene extends Phaser.Scene {
   public player!: Player;
   public worldMap!: BuiltWorldMap;
   public audio = new AudioSystem();
-  public network: NetworkClient = new LocalNetworkClient();
+  public network = new OnlineNetworkClient();
 
   private callbacks?: WorldCallbacks;
   private collisionLayer!: Phaser.Tilemaps.TilemapLayer;
@@ -120,7 +133,9 @@ export class WorldScene extends Phaser.Scene {
   private monsters: Monster[] = [];
   private lootDrops: WorldItemDrop[] = [];
   private chestSprites = new Map<string, Phaser.GameObjects.Image>();
+  private remotePlayers = new Map<string, RemotePlayerEntity>();
   private lastHudEmit = 0;
+  private lastNetSync = 0;
 
   // ===== Ragnarok Online Mouse Control State =====
   private clickMarker!: Phaser.GameObjects.Image;
@@ -239,6 +254,8 @@ export class WorldScene extends Phaser.Scene {
         }
       },
     });
+
+    this.initMultiplayer();
     this.pushChat(
       'system',
       'ระบบ',
@@ -617,6 +634,7 @@ export class WorldScene extends Phaser.Scene {
 
   public triggerEmote(emote: EmoteType): void {
     this.player.triggerEmote(emote, this.time.now);
+    this.network.sendEmote(emote);
     const labels: Record<EmoteType, string> = {
       hi: 'โบกมือทักทาย!',
       heart: 'ส่งหัวใจให้ ♥',
@@ -631,6 +649,15 @@ export class WorldScene extends Phaser.Scene {
     const res = this.player.performSlash(this, this.time.now);
     if (!res.executed) return;
     this.network.sendAttack(res.hitX, res.hitY, this.player.state.facing);
+
+    // Phase 5: Check melee PVP hit against nearby PVP-enabled remote players
+    for (const remote of this.remotePlayers.values()) {
+      if (!remote.snapshot.pvpEnabled) continue;
+      const d = Phaser.Math.Distance.Between(res.hitX, res.hitY, remote.sprite.x, remote.sprite.y);
+      if (d <= res.radius + 24) {
+        this.network.attackPvpPlayer(remote.id);
+      }
+    }
 
     let hitAny = false;
     for (const monster of this.monsters) {
@@ -690,6 +717,7 @@ export class WorldScene extends Phaser.Scene {
     this.player.state.gold += goldGain;
 
     const expResult = ProgressionSystem.grantExp(this.player.state, tpl.expReward);
+    this.network.sharePartyExp(tpl.expReward, tpl.name);
     this.pushChat(
       'combat',
       tpl.isBoss ? 'ปราบบอสสำเร็จ' : 'ต่อสู้',
@@ -1133,6 +1161,7 @@ export class WorldScene extends Phaser.Scene {
 
   update(time: number, delta: number): void {
     if (!this.player) return;
+    this.updateRemotePlayers(time);
 
     let vx = 0;
     let vy = 0;
@@ -1440,5 +1469,213 @@ export class WorldScene extends Phaser.Scene {
       'ระบบเซฟ',
       `โหลดข้อมูลตัวละคร "${this.player.state.name}" (Lv.${this.player.state.level}, ${this.player.state.gold} G) สำเร็จ!`
     );
+  }
+
+  public sendOnlineChat(rawText: string): void {
+    if (!this.player) return;
+    const text = rawText.trim();
+    if (!text) return;
+    if (text.startsWith('/p ')) {
+      const msg = text.slice(3).trim();
+      if (msg) this.network.sendChat('party', msg);
+      return;
+    }
+    if (text.startsWith('/g ')) {
+      const msg = text.slice(3).trim();
+      if (msg) this.network.sendChat('guild', msg);
+      return;
+    }
+    this.pushChat('local', this.player.state.name, text);
+    this.network.sendChat('global', text);
+  }
+
+  private initMultiplayer(): void {
+    this.network.setCallbacks({
+      onConnectionChange: (connected) => {
+        if (connected && this.player) {
+          this.network.sendHello({
+            name: this.player.state.name,
+            level: this.player.state.level,
+            hp: this.player.state.hp,
+            maxHp: this.player.state.stats.maxHp,
+            mp: this.player.state.mp,
+            maxMp: this.player.state.stats.maxMp,
+            zoneId: this.player.state.zoneId,
+            x: this.player.state.x,
+            y: this.player.state.y,
+            facing: this.player.state.facing,
+            sitting: this.player.isSitting(),
+          });
+        }
+      },
+      onSocialUpdate: (social) => {
+        for (const p of social.players) {
+          if (p.id !== social.selfId) {
+            this.upsertRemotePlayer(p);
+          }
+        }
+        const activeIds = new Set(social.players.map((p) => p.id));
+        for (const id of Array.from(this.remotePlayers.keys())) {
+          if (!activeIds.has(id)) this.removeRemotePlayer(id);
+        }
+        this.callbacks?.onSocialUpdate?.(social);
+      },
+      onPlayerJoin: (p) => {
+        if (p.id !== this.network.selfId) this.upsertRemotePlayer(p);
+      },
+      onPlayerMoved: (p) => {
+        if (p.id !== this.network.selfId) this.upsertRemotePlayer(p);
+      },
+      onPlayerLeave: (id) => {
+        this.removeRemotePlayer(id);
+      },
+      onPlayerAttack: (data) => {
+        const remote = this.remotePlayers.get(data.playerId);
+        if (!remote) return;
+        const slash = this.add.sprite(data.x, data.y, 'slash_arc', 0).setDepth(14);
+        slash.play('slash-vfx');
+        slash.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => slash.destroy());
+      },
+      onPlayerEmote: (data) => {
+        const remote = this.remotePlayers.get(data.playerId);
+        if (!remote) return;
+        this.spawnFloatingText(remote.sprite.x, remote.sprite.y - 34, `✦ ${data.emote}`, '#ffe38a', '11px');
+      },
+      onChat: (msg) => {
+        this.pushChat(msg.channel, msg.sender, msg.text);
+      },
+      onPartyExpBonus: (data) => {
+        if (!this.player) return;
+        const res = ProgressionSystem.grantExp(this.player.state, data.exp);
+        this.pushChat(
+          'quest',
+          'ปาร์ตี้ EXP',
+          `ได้รับโบนัสปาร์ตี้ +${data.exp} EXP จาก ${data.fromName} ที่กำจัด ${data.monsterName}!`
+        );
+        if (res.leveledUp) this.handleLevelUp(res.newLevel, res.levelsGained);
+        this.emitZoneAndState(true);
+      },
+      onPvpHit: (data) => {
+        if (data.targetId === this.network.selfId && this.player) {
+          this.player.state.hp = Math.max(0, data.targetHp);
+          this.spawnFloatingText(
+            this.player.sprite.x,
+            this.player.sprite.y - 22,
+            `-${data.damage} PVP`,
+            '#ff5464',
+            '13px'
+          );
+          this.audio.playHit();
+          this.emitZoneAndState(true);
+        } else {
+          const remote = this.remotePlayers.get(data.targetId);
+          if (remote) {
+            this.spawnFloatingText(
+              remote.sprite.x,
+              remote.sprite.y - 22,
+              `-${data.damage} PVP`,
+              '#ff8f4d',
+              '13px'
+            );
+          }
+        }
+      },
+      onPvpKill: (data) => {
+        this.pushChat('combat', '⚔ PVP ARENA', `${data.winnerName} เอาชนะ ${data.loserName} ในการประลอง PVP!`);
+        if (data.loserId === this.network.selfId && this.player) {
+          this.player.state.hp = this.player.state.stats.maxHp;
+          this.player.sprite.setPosition(16 * TILE_SIZE + 16, 15 * TILE_SIZE + 16);
+          this.emitZoneAndState(true);
+        }
+      },
+      onSystemNotice: (text) => {
+        this.pushChat('system', 'ออนไลน์', text);
+      },
+    });
+
+    void this.network.connect();
+  }
+
+  private upsertRemotePlayer(snap: OnlinePlayerSnapshot): void {
+    let ent = this.remotePlayers.get(snap.id);
+    const tagPrefix = snap.guildTag ? `[${snap.guildTag}] ` : '';
+    const pvpBadge = snap.pvpEnabled ? ' ⚔' : '';
+    const labelText = `${tagPrefix}${snap.name} Lv.${snap.level}${pvpBadge}`;
+
+    if (!ent) {
+      const shadow = this.add.ellipse(snap.x, snap.y + 13, 20, 8, 0x0a0e1a, 0.42).setDepth(6);
+      const sprite = this.add.sprite(snap.x, snap.y, 'hero', 16).setDepth(9.5);
+      sprite.setTint(snap.pvpEnabled ? 0xffb3b8 : 0xdbf0ff);
+      sprite.play('hero-idle-down');
+      const label = this.add
+        .text(snap.x, snap.y - 22, labelText, {
+          fontFamily: '"Chakra Petch", sans-serif',
+          fontSize: '10px',
+          color: snap.pvpEnabled ? '#ff808b' : '#9eeeff',
+          stroke: '#101522',
+          strokeThickness: 3,
+        })
+        .setOrigin(0.5)
+        .setDepth(19);
+      ent = { id: snap.id, sprite, shadow, label, targetX: snap.x, targetY: snap.y, snapshot: snap };
+      this.remotePlayers.set(snap.id, ent);
+    } else {
+      ent.targetX = snap.x;
+      ent.targetY = snap.y;
+      ent.snapshot = snap;
+      ent.label.setText(labelText);
+      ent.label.setColor(snap.pvpEnabled ? '#ff808b' : '#9eeeff');
+      ent.sprite.setTint(snap.pvpEnabled ? 0xffb3b8 : 0xdbf0ff);
+    }
+  }
+
+  private removeRemotePlayer(id: string): void {
+    const ent = this.remotePlayers.get(id);
+    if (!ent) return;
+    ent.sprite.destroy();
+    ent.shadow.destroy();
+    ent.label.destroy();
+    this.remotePlayers.delete(id);
+  }
+
+  private updateRemotePlayers(time: number): void {
+    // Smooth interpolation for remote players
+    for (const ent of this.remotePlayers.values()) {
+      const dx = ent.targetX - ent.sprite.x;
+      const dy = ent.targetY - ent.sprite.y;
+      const moving = Math.hypot(dx, dy) > 2;
+      ent.sprite.x += dx * 0.22;
+      ent.sprite.y += dy * 0.22;
+      ent.shadow.setPosition(ent.sprite.x, ent.sprite.y + 13);
+      ent.label.setPosition(ent.sprite.x, ent.sprite.y - 22);
+
+      const dir = ent.snapshot.facing || 'down';
+      const animKey = ent.snapshot.sitting
+        ? `hero-sit-${dir}`
+        : moving
+          ? `hero-walk-${dir}`
+          : `hero-idle-${dir}`;
+      if (ent.sprite.anims.currentAnim?.key !== animKey && this.anims.exists(animKey)) {
+        ent.sprite.play(animKey, true);
+      }
+    }
+
+    // 10Hz state sync to WebSocket server
+    if (this.network.connected && time - this.lastNetSync >= 100) {
+      this.lastNetSync = time;
+      this.network.sendSync({
+        name: this.player.state.name,
+        level: this.player.state.level,
+        hp: this.player.state.hp,
+        maxHp: this.player.state.stats.maxHp,
+        mp: this.player.state.mp,
+        maxMp: this.player.state.stats.maxMp,
+        zoneId: this.player.state.zoneId,
+        x: this.player.state.x,
+        y: this.player.state.y,
+        facing: this.player.state.facing,
+        sitting: this.player.isSitting(),
+      });
+    }
   }
 }

@@ -15,6 +15,7 @@ import {
   type EquipmentSlot,
   type ItemDefinition,
   type ItemRarity,
+  type OnlineSocialState,
   type PlayerState,
   type WorldInteractable,
 } from '@bond-world/shared';
@@ -103,6 +104,13 @@ export interface HudActions {
   onLoadGame?: () => void | Promise<void>;
   onSignInGoogle?: () => void | Promise<void>;
   onSignOutGoogle?: () => void | Promise<void>;
+  onCreateParty?: () => void;
+  onJoinParty?: (codeOrId: string) => void;
+  onLeaveParty?: () => void;
+  onCreateGuild?: (name: string, tag: string) => void;
+  onJoinGuild?: (guildId: string) => void;
+  onLeaveGuild?: () => void;
+  onTogglePvp?: (enabled: boolean) => void;
   onDialogueClosed: () => void;
 }
 
@@ -112,6 +120,16 @@ export class HudController {
   private activePanel: HudPanel = null;
   private characterTab: 'status' | 'equipment' = 'status';
   private questTab: 'active' | 'chronicles' | 'history' | 'lore' = 'active';
+  private socialTab: 'party' | 'guild' | 'pvp' = 'party';
+  private socialState: OnlineSocialState = {
+    selfId: null,
+    connected: false,
+    onlineCount: 1,
+    players: [],
+    parties: [],
+    guilds: [],
+    pvpLeaderboard: [],
+  };
   private selectedInvUid: string | null = null;
   private activeDialogue: { interactable: WorldInteractable; page: number } | null = null;
   private latestPlayer: PlayerState | null = null;
@@ -401,6 +419,13 @@ export class HudController {
       this.openEntryOverlay();
     }
     if (this.activePanel === 'settings') {
+      this.renderActiveModal();
+    }
+  }
+
+  public updateSocialState(social: OnlineSocialState): void {
+    this.socialState = social;
+    if (this.activePanel === 'party') {
       this.renderActiveModal();
     }
   }
@@ -1336,26 +1361,191 @@ export class HudController {
         });
       });
     } else if (this.activePanel === 'party') {
-      const hpPct = Math.max(0, Math.min(100, (p.hp / p.stats.maxHp) * 100));
+      const social = this.socialState;
+      const selfSnap = social.players.find((pl) => pl.id === social.selfId);
+      const myParty = selfSnap?.partyId
+        ? social.parties.find((pt) => pt.id === selfSnap.partyId)
+        : null;
+      const myGuild = selfSnap?.guildId
+        ? social.guilds.find((g) => g.id === selfSnap.guildId)
+        : null;
+
+      let bodyHtml = '';
+
+      if (this.socialTab === 'party') {
+        const partyMembers = myParty
+          ? social.players.filter((pl) => myParty.memberIds.includes(pl.id))
+          : [];
+        const memberRows =
+          partyMembers.length > 0
+            ? partyMembers
+                .map((m) => {
+                  const pct = Math.max(0, Math.min(100, (m.hp / Math.max(1, m.maxHp)) * 100));
+                  const isLeader = myParty?.leaderId === m.id;
+                  return `
+                    <div class="region-row current" style="flex-direction:column;align-items:stretch;gap:5px">
+                      <div style="display:flex;justify-content:space-between;font-size:11px">
+                        <span style="color:#ffe38a;font-weight:700">${isLeader ? '👑 ' : ''}${m.guildTag ? `[${m.guildTag}] ` : ''}${m.name}</span>
+                        <span>Lv.${m.level} · ${m.zoneId}</span>
+                      </div>
+                      <div class="bar-row bar-hp"><div class="bar-fill" style="width:${pct}%"></div><div class="bar-text">HP ${m.hp}/${m.maxHp}</div></div>
+                    </div>
+                  `;
+                })
+                .join('')
+            : `<div class="region-row" style="color:#9cb0d1">ยังไม่ได้อยู่ปาร์ตี้ — สร้างปาร์ตี้ใหม่หรือใส่รหัสปาร์ตี้เพื่อแชร์โบนัส +25% EXP และแชท /p!</div>`;
+
+        const openParties = social.parties
+          .filter((pt) => pt.id !== myParty?.id && pt.memberIds.length < 5)
+          .map(
+            (pt) => `
+              <div class="region-row">
+                <span>ปาร์ตี้ <b>${pt.code}</b> (${pt.memberIds.length}/5 คน)</span>
+                <button class="retro-btn" data-join-party="${pt.id}">เข้าร่วม</button>
+              </div>
+            `
+          )
+          .join('');
+
+        bodyHtml = `
+          <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap">
+            ${
+              myParty
+                ? `<span style="color:#6ef29c;font-size:11px;align-self:center">รหัสปาร์ตี้: <b>${myParty.code}</b> (${myParty.memberIds.length}/5)</span>
+                   <button class="retro-btn" id="party-leave-btn" style="border-color:#ff7885;color:#ff99a2">ออกจากปาร์ตี้</button>`
+                : `<button class="retro-btn" id="party-create-btn" style="border-color:#6ef29c;color:#6ef29c">+ สร้างปาร์ตี้</button>
+                   <input id="party-code-input" class="setting-input" style="width:110px" placeholder="รหัส P-XXXX" />
+                   <button class="retro-btn" id="party-join-code-btn">เข้าด้วยรหัส</button>`
+            }
+          </div>
+          <div class="region-list" style="margin-bottom:8px">${memberRows}</div>
+          ${openParties ? `<div style="font-size:10px;color:#ffe38a;margin-bottom:4px">ปาร์ตี้ที่กำลังเปิดรับ</div><div class="region-list">${openParties}</div>` : ''}
+        `;
+      } else if (this.socialTab === 'guild') {
+        const guildMembers = myGuild
+          ? social.players.filter((pl) => myGuild.memberIds.includes(pl.id))
+          : [];
+        const otherGuilds = social.guilds
+          .filter((g) => g.id !== myGuild?.id)
+          .map(
+            (g) => `
+              <div class="region-row">
+                <span><b style="color:#ffe38a">[${g.tag}]</b> ${g.name} (${g.memberIds.length} คน)</span>
+                <button class="retro-btn" data-join-guild="${g.id}">เข้าร่วมกิลด์</button>
+              </div>
+            `
+          )
+          .join('');
+
+        bodyHtml = myGuild
+          ? `
+            <div class="region-row current" style="margin-bottom:8px">
+              <div>
+                <div style="color:#ffe38a;font-weight:700">[${myGuild.tag}] ${myGuild.name}</div>
+                <div style="font-size:10px;color:#9cb0d1">สมาชิกออนไลน์: ${guildMembers.length} คน · พิมพ์ <b>/g ข้อความ</b> เพื่อแชทกิลด์</div>
+              </div>
+              <button class="retro-btn" id="guild-leave-btn" style="border-color:#ff7885;color:#ff99a2">ออกกิลด์</button>
+            </div>
+            <div class="region-list">
+              ${guildMembers.map((m) => `<div class="region-row"><span>${myGuild.leaderId === m.id ? '👑 ' : ''}${m.name}</span><span>Lv.${m.level}</span></div>`).join('')}
+            </div>
+          `
+          : `
+            <div class="region-row" style="flex-direction:column;align-items:stretch;gap:6px;margin-bottom:8px">
+              <div style="font-size:11px;color:#ffe38a;font-weight:700">ก่อตั้งกิลด์ใหม่</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <input id="guild-name-input" class="setting-input" style="flex:1;min-width:130px" maxlength="20" placeholder="ชื่อกิลด์..." />
+                <input id="guild-tag-input" class="setting-input" style="width:82px" maxlength="5" placeholder="TAG" />
+                <button class="retro-btn" id="guild-create-btn" style="border-color:#6ef29c;color:#6ef29c">สร้างกิลด์</button>
+              </div>
+            </div>
+            <div style="font-size:10px;color:#ffe38a;margin-bottom:4px">กิลด์ที่เปิดรับสมาชิก (${social.guilds.length})</div>
+            <div class="region-list">${otherGuilds || `<div class="region-row" style="color:#9cb0d1">ยังไม่มีกิลด์ในเซิร์ฟเวอร์ — สร้างกิลด์แรกได้เลย!</div>`}</div>
+          `;
+      } else {
+        const pvpOn = Boolean(selfSnap?.pvpEnabled);
+        const lbRows =
+          social.pvpLeaderboard.length === 0
+            ? `<div class="region-row" style="color:#9cb0d1">ยังไม่มีสถิติ PVP — เปิดโหมด PVP แล้วออกไปประลองนอกเมืองได้เลย!</div>`
+            : social.pvpLeaderboard
+                .map(
+                  (e, idx) => `
+                    <div class="region-row">
+                      <span>#${idx + 1} ${e.guildTag ? `[${e.guildTag}] ` : ''}<b style="color:#ffe38a">${e.name}</b></span>
+                      <span style="color:#ff808b">⚔ ${e.kills} ชนะ / ${e.deaths} แพ้</span>
+                    </div>
+                  `
+                )
+                .join('');
+
+        const onlineRows = social.players
+          .map(
+            (pl) => `
+              <div class="region-row">
+                <span>${pl.guildTag ? `[${pl.guildTag}] ` : ''}${pl.name} ${pl.id === social.selfId ? '(คุณ)' : ''}</span>
+                <span style="font-size:10px;color:${pl.pvpEnabled ? '#ff808b' : '#9cb0d1'}">Lv.${pl.level} ${pl.pvpEnabled ? '· ⚔ PVP' : ''}</span>
+              </div>
+            `
+          )
+          .join('');
+
+        bodyHtml = `
+          <div class="region-row ${pvpOn ? 'current' : ''}" style="margin-bottom:8px">
+            <div>
+              <div style="color:${pvpOn ? '#ff808b' : '#ffe38a'};font-weight:700">โหมดประลอง PVP: ${pvpOn ? 'เปิดอยู่ ⚔' : 'ปิดอยู่ 🛡'}</div>
+              <div style="font-size:10px;color:#9cb0d1">ฟันดาบ [Space] ใส่ผู้เล่นที่เปิด PVP นอกเขตปลอดภัย</div>
+            </div>
+            <button class="retro-btn" id="pvp-toggle-btn" style="border-color:${pvpOn ? '#6ef29c' : '#ff6b78'}">${pvpOn ? 'ปิด PVP' : 'เปิด PVP ⚔'}</button>
+          </div>
+          <div style="font-size:10px;color:#ffe38a;margin-bottom:4px">อันดับ PVP Leaderboard</div>
+          <div class="region-list" style="margin-bottom:8px">${lbRows}</div>
+          <div style="font-size:10px;color:#7ce8ff;margin-bottom:4px">ผู้เล่นออนไลน์ในเซิร์ฟเวอร์ (${social.onlineCount} คน)</div>
+          <div class="region-list">${onlineRows}</div>
+        `;
+      }
+
       this.modalEl.innerHTML = `
         <div class="modal-header">
-          <span>หน้าต่างปาร์ตี้ (1/4 สมาชิก)</span>
+          <span>สังคมออนไลน์ · ${social.connected ? `🟢 ออนไลน์ (${social.onlineCount} คน)` : '🟡 กำลังเชื่อมต่อ...'}</span>
           <button class="modal-close" id="modal-close-btn">X</button>
         </div>
         ${divider}
-        <div class="region-list" style="margin-bottom:10px">
-          <div class="region-row current" style="flex-direction:column;align-items:stretch;gap:6px">
-            <div style="display:flex;justify-content:space-between">
-              <span style="color:#ffe38a;font-weight:700">👑 ${p.name} (หัวหน้าปาร์ตี้)</span>
-              <span>Lv.${p.level} · ${this.latestZone.name}</span>
-            </div>
-            <div class="bar-row bar-hp"><div class="bar-fill" style="width:${hpPct}%"></div><div class="bar-text">HP ${p.hp}/${p.stats.maxHp}</div></div>
-          </div>
+        <div class="modal-tabs">
+          <button class="retro-btn ${this.socialTab === 'party' ? 'active-tab' : ''}" data-social-tab="party">ปาร์ตี้</button>
+          <button class="retro-btn ${this.socialTab === 'guild' ? 'active-tab' : ''}" data-social-tab="guild">กิลด์</button>
+          <button class="retro-btn ${this.socialTab === 'pvp' ? 'active-tab' : ''}" data-social-tab="pvp">⚔ PVP & ออนไลน์</button>
         </div>
-        <div class="stat-row" style="font-size:11px;color:#9cb0d1">
-          <span>ระบบชวนเพื่อน & แชร์ EXP ปาร์ตี้ พร้อมเชื่อมกับโหมดออนไลน์ใน Phase 3 & 5</span>
-        </div>
+        ${bodyHtml}
       `;
+
+      this.modalEl.querySelectorAll<HTMLButtonElement>('[data-social-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.socialTab = btn.dataset.socialTab as 'party' | 'guild' | 'pvp';
+          this.renderActiveModal();
+        });
+      });
+      this.modalEl.querySelector('#party-create-btn')?.addEventListener('click', () => this.actions.onCreateParty?.());
+      this.modalEl.querySelector('#party-leave-btn')?.addEventListener('click', () => this.actions.onLeaveParty?.());
+      this.modalEl.querySelector('#party-join-code-btn')?.addEventListener('click', () => {
+        const inp = this.modalEl.querySelector('#party-code-input') as HTMLInputElement | null;
+        if (inp?.value.trim()) this.actions.onJoinParty?.(inp.value.trim());
+      });
+      this.modalEl.querySelectorAll<HTMLButtonElement>('[data-join-party]').forEach((btn) => {
+        btn.addEventListener('click', () => this.actions.onJoinParty?.(btn.dataset.joinParty!));
+      });
+      this.modalEl.querySelector('#guild-create-btn')?.addEventListener('click', () => {
+        const n = (this.modalEl.querySelector('#guild-name-input') as HTMLInputElement | null)?.value.trim() || '';
+        const t = (this.modalEl.querySelector('#guild-tag-input') as HTMLInputElement | null)?.value.trim() || '';
+        if (n && t) this.actions.onCreateGuild?.(n, t);
+      });
+      this.modalEl.querySelector('#guild-leave-btn')?.addEventListener('click', () => this.actions.onLeaveGuild?.());
+      this.modalEl.querySelectorAll<HTMLButtonElement>('[data-join-guild]').forEach((btn) => {
+        btn.addEventListener('click', () => this.actions.onJoinGuild?.(btn.dataset.joinGuild!));
+      });
+      this.modalEl.querySelector('#pvp-toggle-btn')?.addEventListener('click', () => {
+        const pvpOn = Boolean(selfSnap?.pvpEnabled);
+        this.actions.onTogglePvp?.(!pvpOn);
+      });
     } else if (this.activePanel === 'settings') {
       this.modalEl.innerHTML = `
         <div class="modal-header">
