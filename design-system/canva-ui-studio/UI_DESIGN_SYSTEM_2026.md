@@ -33,14 +33,16 @@
 | **PAGE 08** | Multiplayer Chat Window | Implemented & Live | Recessed translucent chat tray + channel colors |
 | **PAGE 09** | Party Interface | Implemented & Live | `ui_party.png`, live member HP/MP gauge card (Phase 5 ready) |
 | **PAGE 10** | NPC Dialogue, Shop, Forge & Bank | Implemented & Live | `panel_frame_gold.png`, `slot_frame.png`, item icons |
-| **PAGE 11** | Login Screen | Design Blueprint (Phase 3 Auth) | `panel_frame_gold.png`, `corner_filigree.svg`, `btn_rpg_*.png` |
-| **PAGE 12** | Character Selection & Customize | Live Hero Name/Title Preview + Phase 3 | `portrait_bezel.png`, `hero_sheet.png` |
-| **PAGE 13** | Settings Interface | Implemented & Live | `ui_settings.png`, live SFX Volume, Mute, Camera Zoom, Hero Name |
+| **PAGE 11** | Login Screen | Implemented & Live | `canva/canva_emblem_crest.png`, `canva/canva_header_ornament.png`, `panel_frame_gold.png` |
+| **PAGE 12** | Character Selection & Customize | Implemented & Live | `canva/canva_portrait_frame.png`, `portrait_hero.png`, live Name & Title selector |
+| **PAGE 13** | Settings Interface | Implemented & Live | `ui_settings.png`, live SFX Volume, Mute, Camera Zoom, Hero Name, Character Select shortcut |
 | **PAGE 14** | Item Tooltip & Toast Notifications | Implemented & Live | Floating rarity hover tooltip + top-center toast notification banners |
 
-## 4. Canva Sync & Import Instructions
-Because no Canva OAuth connector is active in this remote workspace, all separated UI building blocks are exported directly to `client/public/assets/ui/`:
-1. Create project **`BOND WORLD ONLINE — UI DESIGN SYSTEM 2026`** in Canva (1920×1080 per page, 14 pages).
-2. Upload the separated transparent PNGs & SVGs from `client/public/assets/ui/panels/`, `buttons/`, and `icons/` into a Canva Brand Folder.
-3. Open `design-system/canva-ui-studio/canva_ui_studio_14_pages.html` as the pixel-accurate reference blueprint for all 14 pages.
-4. Any future PNG/SVG re-exports from Canva drop straight into `client/public/assets/ui/` with identical filenames—the Phaser & HUD engine updates automatically with zero code rewrite!
+## 4. Live Canva Project & Exported Assets
+- **Canva Project Folder (`BOND WORLD ONLINE — UI DESIGN SYSTEM 2026`)**: https://www.canva.com/folder/FAHfFo2PPnI
+- **14-Page UI Design System Deck (`DAHfFqt7NDo`)**: https://canva.link/j21444xd33zycjs
+- **Separated Transparent Canva Pixel-Art Assets (`client/public/assets/ui/canva/`)**:
+  - `canva_emblem_crest.png` (`MAHfFlkncYo`) — Royal metallic shield, crossed silver swords & sapphire crystal emblem
+  - `canva_portrait_frame.png` (`MAHfFuhfR4Y`) — Riveted bronze & burnished gold square portrait frame with 4 corner sapphire gems
+  - `canva_header_ornament.png` (`MAHfFgJxi2M`) — Symmetrical gold & sapphire filigree header ornament used across all modals & NPC dialogue
+- All functional UI components remain modular and live-wired to Phaser game state (HP, MP, EXP, Level, Gold, Inventory, Equipment, Quests, Chat, Party, NPCs, Settings).

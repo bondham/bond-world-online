@@ -19,16 +19,16 @@ import { TILE_MINIMAP_COLORS, type BuiltWorldMap } from '../systems/MapBuilder';
 import { QuestSystem } from '../systems/QuestSystem';
 
 function getItemIconUrl(def: ItemDefinition): string {
-  if (def.category === 'weapon') return `/assets/items/weapons/${def.id}.png`;
+  if (def.category === 'weapon') return `/assets/items/weapons/${def.id}.png?v=5`;
   if (
     def.category === 'armor' ||
     def.category === 'helmet' ||
     def.category === 'boots' ||
     def.category === 'accessory'
   ) {
-    return `/assets/items/armor/${def.id}.png`;
+    return `/assets/items/armor/${def.id}.png?v=5`;
   }
-  return `/assets/items/potions/${def.id}.png`;
+  return `/assets/items/potions/${def.id}.png?v=5`;
 }
 
 const SLOT_LABELS_TH: Record<EquipmentSlot, string> = {
@@ -113,6 +113,7 @@ export class HudController {
   private currentVolume = 0.22;
   private currentZoom = 1.5;
   private isMuted = false;
+  private selectedTitle = 'อัศวินดาบแห่งบอนด์';
 
   // DOM refs
   private hpFill!: HTMLElement;
@@ -137,8 +138,11 @@ export class HudController {
   private tooltipEl!: HTMLElement;
   private emoteTrayEl!: HTMLElement;
   private sitBtn!: HTMLButtonElement;
+  private hpPotionBtn!: HTMLButtonElement;
+  private mpPotionBtn!: HTMLButtonElement;
   private hpPotionQtyEl!: HTMLElement;
   private mpPotionQtyEl!: HTMLElement;
+  private entryOverlayEl!: HTMLElement;
 
   constructor(root: HTMLElement, actions: HudActions) {
     this.root = root;
@@ -147,12 +151,13 @@ export class HudController {
   }
 
   private renderShell(): void {
-    const v = '?v=4';
+    const v = '?v=5';
     this.root.innerHTML = `
-      <!-- Top-Left Player Card (PAGE 01) -->
+      <!-- Top-Left Player Card (PAGE 01 — Canva Portrait Frame) -->
       <div class="retro-panel hud-player-card">
         <div class="hud-portrait-wrap">
-          <img src="/assets/ui/icons/portrait_hero.png${v}" alt="รูปตัวละคร" />
+          <img src="/assets/ui/icons/portrait_hero.png${v}" class="hud-portrait-img" alt="รูปตัวละคร" />
+          <img src="/assets/ui/canva/canva_portrait_frame.png${v}" class="hud-portrait-frame" alt="" />
           <div class="hud-level-badge" id="hud-level">Lv.1</div>
         </div>
         <div class="hud-bars">
@@ -236,13 +241,13 @@ export class HudController {
           <img src="/assets/ui/icons/ui_emote.png${v}" class="action-icon" alt="อารมณ์" />
           <span>อารมณ์</span>
         </button>
-        <button class="action-btn" data-action="quick-1" title="ดื่มยาเพิ่มเลือด (ปุ่ม 1)">
+        <button class="action-btn" id="hud-hp-pot-btn" data-action="quick-1" title="ดื่มยาเพิ่มเลือด (ปุ่ม 1)">
           <span class="action-qty" id="qty-hp-pot">5</span>
           <span class="action-key">1</span>
           <img src="/assets/items/potions/hp_potion_small.png${v}" class="action-icon" alt="ยาเลือด" />
           <span>ยาเลือด</span>
         </button>
-        <button class="action-btn" data-action="quick-2" title="ดื่มยาเพิ่มมานา (ปุ่ม 2)">
+        <button class="action-btn" id="hud-mp-pot-btn" data-action="quick-2" title="ดื่มยาเพิ่มมานา (ปุ่ม 2)">
           <span class="action-qty" id="qty-mp-pot">3</span>
           <span class="action-key">2</span>
           <img src="/assets/items/potions/mp_potion_small.png${v}" class="action-icon" alt="ยามานา" />
@@ -287,6 +292,9 @@ export class HudController {
 
       <!-- Floating Hover Item Tooltip (PAGE 14) -->
       <div class="hud-tooltip hidden" id="hud-tooltip"></div>
+
+      <!-- Login & Character Selection Overlay (PAGE 11 & 12 — Canva 2026) -->
+      <div class="hud-entry-overlay" id="hud-entry-overlay"></div>
     `;
 
     this.hpFill = this.root.querySelector('#hud-hp-fill')!;
@@ -311,10 +319,14 @@ export class HudController {
     this.tooltipEl = this.root.querySelector('#hud-tooltip')!;
     this.emoteTrayEl = this.root.querySelector('#hud-emote-tray')!;
     this.sitBtn = this.root.querySelector('#hud-sit-btn')!;
+    this.hpPotionBtn = this.root.querySelector('#hud-hp-pot-btn')!;
+    this.mpPotionBtn = this.root.querySelector('#hud-mp-pot-btn')!;
     this.hpPotionQtyEl = this.root.querySelector('#qty-hp-pot')!;
     this.mpPotionQtyEl = this.root.querySelector('#qty-mp-pot')!;
+    this.entryOverlayEl = this.root.querySelector('#hud-entry-overlay')!;
 
     this.bindEvents();
+    this.openEntryOverlay();
   }
 
   private bindEvents(): void {
@@ -361,6 +373,85 @@ export class HudController {
     this.chatInputEl.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         this.chatInputEl.blur();
+      }
+    });
+  }
+
+  public openEntryOverlay(): void {
+    const v = '?v=5';
+    const currentName = this.latestPlayer?.name ?? 'Bond';
+    const currentLv = this.latestPlayer?.level ?? 1;
+    const titles = [
+      { id: 'อัศวินดาบแห่งบอนด์', badge: '⚔ นักรบ', desc: 'เชี่ยวชาญดาบและการโจมตีระยะประชิด' },
+      { id: 'นักสำรวจป่าเขียว', badge: '🏹 นักสำรวจ', desc: 'ว่องไวในการเดินทางและค้นหาสมบัติ' },
+      { id: 'ผู้พิทักษ์โบราณสถาน', badge: '🛡 ผู้พิทักษ์', desc: 'แข็งแกร่งและยืนหยัดต่อหน้าบอสใหญ่' },
+    ];
+
+    this.entryOverlayEl.classList.remove('hidden');
+    this.entryOverlayEl.innerHTML = `
+      <div class="retro-panel entry-card">
+        <img src="/assets/ui/canva/canva_emblem_crest.png${v}" class="entry-emblem" alt="BOND WORLD ONLINE" />
+        <div class="entry-title">BOND WORLD ONLINE</div>
+        <div class="entry-subtitle">
+          <span class="entry-realm-dot"></span>
+          <span>เซิร์ฟเวอร์: Asia-Southeast1 · ออนไลน์ · UI 2026</span>
+        </div>
+        <img src="/assets/ui/canva/canva_header_ornament.png${v}" class="modal-divider" alt="" />
+
+        <div class="entry-hero-box">
+          <div class="entry-portrait-lg">
+            <img src="/assets/ui/icons/portrait_hero.png${v}" class="hud-portrait-img" alt="ตัวละคร" />
+            <img src="/assets/ui/canva/canva_portrait_frame.png${v}" class="hud-portrait-frame" alt="" />
+          </div>
+          <div class="entry-hero-fields">
+            <label class="entry-field-label" for="entry-hero-name">ชื่อผู้กล้า (Lv.${currentLv})</label>
+            <input id="entry-hero-name" class="entry-name-input" type="text" maxlength="16" value="${currentName}" placeholder="ตั้งชื่อตัวละคร..." />
+            <div class="entry-field-label" style="color:#ffe38a">ฉายา: ${this.selectedTitle}</div>
+          </div>
+        </div>
+
+        <div class="entry-title-grid">
+          ${titles
+            .map(
+              (t) => `
+                <button type="button" class="entry-class-btn ${this.selectedTitle === t.id ? 'selected' : ''}" data-entry-title="${t.id}">
+                  <span style="font-weight:700">${t.badge}</span>
+                  <span>${t.id}</span>
+                  <span style="font-size:9px;color:#9cb0d1;text-align:center">${t.desc}</span>
+                </button>
+              `
+            )
+            .join('')}
+        </div>
+
+        <button type="button" class="entry-cta" id="entry-start-btn">เข้าสู่โลกบอนด์เวิลด์ ▶</button>
+      </div>
+    `;
+
+    this.entryOverlayEl.querySelectorAll<HTMLButtonElement>('[data-entry-title]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.selectedTitle = btn.dataset.entryTitle!;
+        const input = this.entryOverlayEl.querySelector('#entry-hero-name') as HTMLInputElement | null;
+        if (input && input.value.trim() && this.latestPlayer) {
+          this.latestPlayer.name = input.value.trim();
+        }
+        this.openEntryOverlay();
+      });
+    });
+
+    const enterWorld = () => {
+      const input = this.entryOverlayEl.querySelector('#entry-hero-name') as HTMLInputElement | null;
+      const chosenName = input?.value.trim() || currentName;
+      this.actions.onRenameHero(chosenName);
+      this.entryOverlayEl.classList.add('hidden');
+      this.showToast(`ยินดีต้อนรับ ${chosenName} (${this.selectedTitle}) สู่บอนด์เฮเวน!`);
+    };
+
+    this.entryOverlayEl.querySelector('#entry-start-btn')?.addEventListener('click', enterWorld);
+    this.entryOverlayEl.querySelector('#entry-hero-name')?.addEventListener('keydown', (ev) => {
+      if ((ev as KeyboardEvent).key === 'Enter') {
+        ev.preventDefault();
+        enterWorld();
       }
     });
   }
@@ -445,6 +536,8 @@ export class HudController {
       .reduce((acc, i) => acc + i.quantity, 0);
     this.hpPotionQtyEl.textContent = String(hpPotCount);
     this.mpPotionQtyEl.textContent = String(mpPotCount);
+    this.hpPotionBtn.disabled = hpPotCount <= 0;
+    this.mpPotionBtn.disabled = mpPotCount <= 0;
 
     if (activeBoss) {
       const pct = Math.max(0, Math.min(100, (activeBoss.hp / activeBoss.maxHp) * 100));
@@ -599,7 +692,7 @@ export class HudController {
     this.dialogueEl.classList.remove('hidden');
     this.dialogueEl.innerHTML = `
       <div class="dialogue-speaker">${interactable.name}${roleTag}</div>
-      <img src="/assets/ui/panels/header_ornament.svg" class="modal-divider" alt="" />
+      <img src="/assets/ui/canva/canva_header_ornament.png?v=5" class="modal-divider" alt="" />
       <div class="dialogue-text">${text}</div>
       <div class="dialogue-actions">
         <button class="retro-btn" id="dialogue-next-btn">${isLast ? 'ปิด [E]' : 'ถัดไป ▶ [E]'}</button>
@@ -690,7 +783,7 @@ export class HudController {
     this.lastModalHash = this.computeModalHash();
     this.modalEl.classList.remove('hidden');
     const p = this.latestPlayer;
-    const divider = `<img src="/assets/ui/panels/header_ornament.svg" class="modal-divider" alt="" />`;
+    const divider = `<img src="/assets/ui/canva/canva_header_ornament.png?v=5" class="modal-divider" alt="" />`;
 
     if (this.activePanel === 'character') {
       const slots: EquipmentSlot[] = ['weapon', 'armor', 'helmet', 'boots', 'accessory'];
@@ -1131,8 +1224,17 @@ export class HudController {
             <span>ระยะซูมกล้อง (${this.currentZoom.toFixed(1)}x)</span>
             <input id="set-zoom-range" class="setting-range" type="range" min="12" max="20" value="${Math.round(this.currentZoom * 10)}" />
           </div>
+          <div class="setting-row">
+            <span>หน้าล็อกอิน & เลือกตัวละคร</span>
+            <button class="retro-btn" id="set-entry-btn">เปิดหน้าเลือกตัวละคร</button>
+          </div>
         </div>
       `;
+
+      this.modalEl.querySelector('#set-entry-btn')?.addEventListener('click', () => {
+        this.closeModal();
+        this.openEntryOverlay();
+      });
 
       this.modalEl.querySelector('#set-rename-btn')?.addEventListener('click', () => {
         const input = this.modalEl.querySelector('#set-hero-name') as HTMLInputElement;
