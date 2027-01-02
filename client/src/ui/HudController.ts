@@ -1,8 +1,13 @@
 import {
   ALL_STORY_QUESTS,
+  ATTRIBUTE_META,
   BLACKSMITH_RECIPES,
   EXPLORATION_DISCOVERY_POINTS,
+  getAttributeUpgradeCost,
+  getJobBonusAttributes,
   ITEMS_BY_ID,
+  JOB_CLASS_LIST,
+  JOB_CLASSES,
   MAIN_QUEST_CHAINS,
   MERCHANT_SHOP_ITEMS,
   PLANNED_WORLD_REGIONS,
@@ -11,10 +16,12 @@ import {
   STORY_LORE_ENTRIES,
   STORY_REGIONS,
   TILE_SIZE,
+  type AttributeKey,
   type ChatMessage,
   type EquipmentSlot,
   type ItemDefinition,
   type ItemRarity,
+  type JobClassId,
   type OnlineSocialState,
   type PlayerState,
   type WorldInteractable,
@@ -25,16 +32,16 @@ import { TILE_MINIMAP_COLORS, type BuiltWorldMap } from '../systems/MapBuilder';
 import { QuestSystem } from '../systems/QuestSystem';
 
 function getItemIconUrl(def: ItemDefinition): string {
-  if (def.category === 'weapon') return `/assets/items/weapons/${def.id}.png?v=6`;
+  if (def.category === 'weapon') return `/assets/items/weapons/${def.id}.png?v=7`;
   if (
     def.category === 'armor' ||
     def.category === 'helmet' ||
     def.category === 'boots' ||
     def.category === 'accessory'
   ) {
-    return `/assets/items/armor/${def.id}.png?v=6`;
+    return `/assets/items/armor/${def.id}.png?v=7`;
   }
-  return `/assets/items/potions/${def.id}.png?v=6`;
+  return `/assets/items/potions/${def.id}.png?v=7`;
 }
 
 const SLOT_LABELS_TH: Record<EquipmentSlot, string> = {
@@ -140,7 +147,9 @@ export interface HudActions {
   onUnequipSlot?: (slot: EquipmentSlot) => void;
   onDropItem?: (uid: string) => void;
   onSortInventory?: () => void;
-  onSpendAttribute?: (attr: 'strength' | 'agility' | 'intelligence') => void;
+  onSpendAttribute?: (attr: AttributeKey) => void;
+  onChangeJobClass?: (jobClass: JobClassId, resetStats?: boolean) => void;
+  onResetAttributes?: () => void;
   onAcceptQuest?: (questId: string) => void;
   onClaimQuest?: (questId: string) => void;
   onBuyItem?: (itemId: string) => void;
@@ -167,7 +176,7 @@ export class HudController {
   private root: HTMLElement;
   private actions: HudActions;
   private activePanel: HudPanel = null;
-  private characterTab: 'status' | 'equipment' = 'status';
+  private characterTab: 'status' | 'equipment' | 'job' = 'status';
   private questTab: 'active' | 'chronicles' | 'history' | 'lore' = 'active';
   private socialTab: 'party' | 'guild' | 'pvp' = 'party';
   private socialState: OnlineSocialState = {
@@ -190,7 +199,7 @@ export class HudController {
   private currentVolume = 0.22;
   private currentZoom = 1.5;
   private isMuted = false;
-  private selectedTitle = 'อัศวินดาบแห่งบอนด์';
+  private selectedJobClass: JobClassId = 'swordsman';
   private authUserName: string | null = null;
   private authUserEmail: string | null = null;
 
@@ -231,7 +240,7 @@ export class HudController {
   }
 
   private renderShell(): void {
-    const v = '?v=6';
+    const v = '?v=7';
     this.root.innerHTML = `
       <!-- Top-Left Player Status Card -->
       <div class="hud-surface hud-player-card">
@@ -522,14 +531,10 @@ export class HudController {
   }
 
   public openEntryOverlay(): void {
-    const v = '?v=6';
+    const v = '?v=7';
     const currentName = this.latestPlayer?.name ?? 'Bond';
     const currentLv = this.latestPlayer?.level ?? 1;
-    const titles = [
-      { id: 'อัศวินดาบแห่งบอนด์', badge: `${uiIcon('sword')} นักรบ`, desc: 'เชี่ยวชาญดาบและการโจมตีระยะประชิด' },
-      { id: 'นักสำรวจป่าเขียว', badge: `${uiIcon('bow')} นักสำรวจ`, desc: 'ว่องไวในการเดินทางและค้นหาสมบัติ' },
-      { id: 'ผู้พิทักษ์โบราณสถาน', badge: `${uiIcon('shield')} ผู้พิทักษ์`, desc: 'แข็งแกร่งและยืนหยัดต่อหน้าบอสใหญ่' },
-    ];
+    const chosenJob = JOB_CLASSES[this.selectedJobClass] ?? JOB_CLASSES.swordsman;
 
     this.entryOverlayEl.classList.remove('hidden');
     this.entryOverlayEl.innerHTML = `
@@ -538,52 +543,53 @@ export class HudController {
         <div class="entry-title">BOND WORLD ONLINE</div>
         <div class="entry-subtitle">
           <span class="entry-realm-dot"></span>
-          <span>${this.authUserName ? `PostgreSQL Cloud (${this.authUserName})` : 'PostgreSQL Cloud Save · เข้าสู่ระบบ Google หรือเล่นทันที'}</span>
+          <span>${this.authUserName ? `PostgreSQL Cloud (${this.authUserName})` : 'RO-Style 6 อาชีพ · 6 สเตตัส · PostgreSQL Auto-Save'}</span>
         </div>
         <img src="/assets/ui/canva/canva_header_ornament.png${v}" class="modal-divider" alt="" />
 
         <div class="entry-hero-box">
           <div class="entry-portrait-lg">
-            <img src="/assets/ui/icons/portrait_hero.png${v}" class="hud-portrait-img" alt="ตัวละคร" />
+            <img src="${chosenJob.portraitUrl}" class="hud-portrait-img" alt="${chosenJob.nameTh}" />
             <img src="/assets/ui/canva/canva_portrait_frame.png${v}" class="hud-portrait-frame" alt="" />
           </div>
           <div class="entry-hero-fields">
-            <label class="entry-field-label" for="entry-hero-name">ชื่อผู้กล้า (Lv.${currentLv})</label>
+            <label class="entry-field-label" for="entry-hero-name">ชื่อผู้กล้า (Base Lv.${currentLv})</label>
             <input id="entry-hero-name" class="entry-name-input" type="text" maxlength="16" value="${currentName}" placeholder="ตั้งชื่อตัวละคร..." />
-            <div class="entry-field-label" style="color:#ffe38a">ฉายา: ${this.selectedTitle}</div>
+            <div class="entry-field-label" style="color:${chosenJob.accentColor};font-weight:700">
+              ${chosenJob.nameTh} (${chosenJob.nameEn}) · ${chosenJob.roleTh}
+            </div>
+            <div class="entry-field-label" style="font-size:11px">${chosenJob.buildGuideTh}</div>
           </div>
         </div>
 
-        <div class="entry-title-grid">
-          ${titles
-            .map(
-              (t) => `
-                <button type="button" class="entry-class-btn ${this.selectedTitle === t.id ? 'selected' : ''}" data-entry-title="${t.id}">
-                  <span style="font-weight:700">${t.badge}</span>
-                  <span>${t.id}</span>
-                  <span style="font-size:9px;color:#9cb0d1;text-align:center">${t.desc}</span>
-                </button>
-              `
-            )
-            .join('')}
+        <div class="ro-job-grid">
+          ${JOB_CLASS_LIST.map(
+            (job) => `
+              <button type="button" class="entry-class-btn ${this.selectedJobClass === job.id ? 'selected' : ''}" data-entry-job="${job.id}">
+                <img src="${job.portraitUrl}" class="ro-job-thumb" alt="${job.nameTh}" />
+                <span style="font-weight:700;color:${job.accentColor}">${job.nameTh}</span>
+                <span style="font-size:10px;color:var(--bond-text-secondary)">${job.nameEn}</span>
+              </button>
+            `
+          ).join('')}
         </div>
 
         <div style="display:flex;gap:8px;width:100%">
           ${
             this.authUserName
               ? `<button type="button" class="retro-btn" id="entry-load-btn" style="flex:1;padding:8px">${uiIcon('cloud')} โหลดเซฟ PostgreSQL</button>`
-              : `<button type="button" class="retro-btn" id="entry-google-btn" style="flex:1;padding:8px;border-color:#5cd6ff;color:#9eeeff">${uiIcon('lock')} เข้าสู่ระบบ Google (Cloud Save)</button>`
+              : `<button type="button" class="retro-btn" id="entry-google-btn" style="flex:1;padding:8px;border-color:var(--bond-teal);color:var(--bond-teal)">${uiIcon('lock')} เข้าสู่ระบบ Google (Cloud Save)</button>`
           }
           <button type="button" class="retro-btn" id="entry-local-load-btn" style="padding:8px">${uiIcon('save')} โหลดเซฟ</button>
         </div>
 
-        <button type="button" class="entry-cta" id="entry-start-btn">เข้าสู่โลกบอนด์เวิลด์ ▶</button>
+        <button type="button" class="entry-cta" id="entry-start-btn">เข้าสู่โลกในฐานะ ${chosenJob.nameTh} ▶</button>
       </div>
     `;
 
-    this.entryOverlayEl.querySelectorAll<HTMLButtonElement>('[data-entry-title]').forEach((btn) => {
+    this.entryOverlayEl.querySelectorAll<HTMLButtonElement>('[data-entry-job]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        this.selectedTitle = btn.dataset.entryTitle!;
+        this.selectedJobClass = btn.dataset.entryJob as JobClassId;
         const input = this.entryOverlayEl.querySelector('#entry-hero-name') as HTMLInputElement | null;
         if (input && input.value.trim() && this.latestPlayer) {
           this.latestPlayer.name = input.value.trim();
@@ -610,9 +616,10 @@ export class HudController {
     const enterWorld = () => {
       const input = this.entryOverlayEl.querySelector('#entry-hero-name') as HTMLInputElement | null;
       const chosenName = input?.value.trim() || currentName;
+      this.actions.onChangeJobClass?.(this.selectedJobClass, true);
       this.actions.onRenameHero(chosenName);
       this.entryOverlayEl.classList.add('hidden');
-      this.showToast(`ยินดีต้อนรับ ${chosenName} (${this.selectedTitle}) สู่บอนด์เฮเวน!`);
+      this.showToast(`ยินดีต้อนรับ ${chosenName} (${chosenJob.nameTh}) สู่บอนด์เฮเวน!`);
     };
 
     this.entryOverlayEl.querySelector('#entry-start-btn')?.addEventListener('click', enterWorld);
@@ -673,7 +680,13 @@ export class HudController {
 
     this.sitBtn.classList.toggle('active', isSitting);
 
-    this.playerNameEl.textContent = state.name;
+    const jobDef = JOB_CLASSES[state.jobClass] ?? JOB_CLASSES.swordsman;
+    const portraitImg = this.root.querySelector<HTMLImageElement>('.hud-player-card .hud-portrait-img');
+    if (portraitImg && !portraitImg.src.endsWith(jobDef.portraitUrl)) {
+      portraitImg.src = jobDef.portraitUrl;
+    }
+
+    this.playerNameEl.textContent = `${state.name} · ${jobDef.nameTh}`;
     this.levelBadge.textContent = `Lv.${state.level}`;
     this.goldEl.textContent = `${state.gold} G`;
 
@@ -789,7 +802,9 @@ export class HudController {
       qtab: this.questTab,
       sel: this.selectedInvUid,
       name: p.name,
+      job: p.jobClass,
       lv: p.level,
+      jlv: p.jobLevel,
       hp: p.hp,
       mp: p.mp,
       gold: p.gold,
@@ -894,7 +909,7 @@ export class HudController {
     this.dialogueEl.classList.remove('hidden');
     this.dialogueEl.innerHTML = `
       <div class="dialogue-speaker">${interactable.name}${roleTag}</div>
-      <img src="/assets/ui/canva/canva_header_ornament.png?v=6" class="modal-divider" alt="" />
+      <img src="/assets/ui/canva/canva_header_ornament.png?v=7" class="modal-divider" alt="" />
       <div class="dialogue-text">${text}</div>
       <div class="dialogue-actions">
         <button class="retro-btn" id="dialogue-next-btn">${isLast ? 'ปิด [E]' : 'ถัดไป ▶ [E]'}</button>
@@ -991,27 +1006,29 @@ export class HudController {
       this.activePanel === 'inventory' || this.activePanel === 'character'
     );
     const p = this.latestPlayer;
-    const divider = `<img src="/assets/ui/canva/canva_header_ornament.png?v=6" class="modal-divider" alt="" />`;
+    const divider = `<img src="/assets/ui/canva/canva_header_ornament.png?v=7" class="modal-divider" alt="" />`;
 
     if (this.activePanel === 'character') {
+      const jobDef = JOB_CLASSES[p.jobClass] ?? JOB_CLASSES.swordsman;
+      const jobBonus = getJobBonusAttributes(p.jobClass ?? 'swordsman', p.jobLevel ?? 1);
       const slots: EquipmentSlot[] = ['weapon', 'armor', 'helmet', 'boots', 'accessory'];
       const eqHtml = slots
         .map((slot) => {
           const item = p.equipment[slot];
           const def = item ? ITEMS_BY_ID[item.itemId] : null;
-          const color = def ? RARITY_COLORS[def.rarity] : '#6c7c99';
+          const color = def ? RARITY_COLORS[def.rarity] : 'var(--bond-text-muted)';
           return `
             <div class="stat-row" ${def ? `data-tooltip-item="${def.id}"` : ''}>
               <div style="display:flex;align-items:center;gap:8px">
                 ${def ? `<img src="${getItemIconUrl(def)}" class="pixel-icon" alt="${def.name}" />` : `<div class="pixel-icon"></div>`}
                 <div>
-                  <div style="font-size:9px;color:#9fb0cc">${SLOT_LABELS_TH[slot]}</div>
-                  <div style="color:${color}">${def ? def.name : 'ว่าง'}</div>
+                  <div style="font-size:11px;color:var(--bond-text-secondary)">${SLOT_LABELS_TH[slot]}</div>
+                  <div style="color:${color};font-weight:600">${def ? def.name : 'ว่าง'}</div>
                 </div>
               </div>
               ${
                 def && this.actions.onUnequipSlot
-                  ? `<button class="retro-btn" data-unequip="${slot}" style="padding:2px 7px;font-size:10px">ถอดออก</button>`
+                  ? `<button class="retro-btn" data-unequip="${slot}" style="padding:4px 10px;font-size:11px">ถอดออก</button>`
                   : ''
               }
             </div>
@@ -1019,51 +1036,155 @@ export class HudController {
         })
         .join('');
 
-      const attrBtn = (attr: 'strength' | 'agility' | 'intelligence') =>
-        p.attributePoints > 0 && this.actions.onSpendAttribute
-          ? `<button class="retro-btn" data-attr="${attr}" style="padding:1px 7px;font-size:10px">+</button>`
-          : '';
+      const attrKeys: AttributeKey[] = [
+        'strength',
+        'agility',
+        'vitality',
+        'intelligence',
+        'dexterity',
+        'luck',
+      ];
+      const attrRowsHtml = attrKeys
+        .map((key) => {
+          const meta = ATTRIBUTE_META[key];
+          const val = p.attributes[key] ?? 5;
+          const bonus = jobBonus[key] ?? 0;
+          const cost = getAttributeUpgradeCost(val);
+          const canAfford = p.attributePoints >= cost;
+          const isRec = jobDef.recommendedStats.includes(key);
+          return `
+            <div class="ro-stat-row ${isRec ? 'recommended' : ''}">
+              <div style="min-width:0">
+                <div style="display:flex;align-items:center;gap:5px">
+                  <span style="font-family:var(--bond-font-pixel);font-size:10px;color:${isRec ? 'var(--bond-gold-bright)' : 'var(--bond-text-primary)'}">${meta.code}</span>
+                  <span style="font-size:12px;color:var(--bond-text-secondary)">${meta.nameTh}</span>
+                  ${isRec ? `<span class="ro-rec-pill">แนะนำ</span>` : ''}
+                </div>
+                <div style="font-size:11px;color:var(--bond-text-muted)">${meta.effectTh}</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+                <span style="font-weight:700;font-variant-numeric:tabular-nums">
+                  ${val}${bonus > 0 ? `<span style="color:var(--bond-teal)">+${bonus}</span>` : ''}
+                </span>
+                <button class="retro-btn" data-attr="${key}" ${canAfford ? '' : 'disabled'} style="min-width:54px;padding:4px 8px;font-size:11px" title="ใช้ ${cost} แต้ม">
+                  + (${cost})
+                </button>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
 
       const statusBody = `
-        <div class="stat-grid">
-          <div class="stat-row"><span>พลังชีวิต (HP)</span><span>${p.hp} / ${p.stats.maxHp}</span></div>
-          <div class="stat-row"><span>มานา (MP)</span><span>${p.mp} / ${p.stats.maxMp}</span></div>
-          <div class="stat-row"><span>พลังโจมตี</span><span>${p.stats.attack}</span></div>
-          <div class="stat-row"><span>พลังป้องกัน</span><span>${p.stats.defense}</span></div>
-          <div class="stat-row"><span>ความเร็วเดิน</span><span>${p.stats.speed}</span></div>
-          <div class="stat-row"><span>คริติคอล</span><span>${Math.round(p.stats.critRate * 100)}%</span></div>
-          <div class="stat-row"><span>พละกำลัง (STR): ${p.attributes.strength}</span>${attrBtn('strength')}</div>
-          <div class="stat-row"><span>คล่องแคล่ว (AGI): ${p.attributes.agility}</span>${attrBtn('agility')}</div>
-          <div class="stat-row"><span>สติปัญญา (INT): ${p.attributes.intelligence}</span>${attrBtn('intelligence')}</div>
-          <div class="stat-row"><span>แต้มคงเหลือ</span><span style="color:#ffe38a">${p.attributePoints}</span></div>
+        <div class="ro-hero-banner">
+          <img src="${jobDef.portraitUrl}" class="pixel-icon" style="width:52px;height:52px" alt="${jobDef.nameTh}" />
+          <div style="flex:1;min-width:0">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
+              <span style="font-weight:700;color:${jobDef.accentColor}">${jobDef.nameTh} (${jobDef.nameEn})</span>
+              <span style="font-size:11px;color:var(--bond-gold-bright)">Base Lv.${p.level} · Job Lv.${p.jobLevel ?? 1}</span>
+            </div>
+            <div style="font-size:12px;color:var(--bond-text-secondary);margin-top:2px">${jobDef.buildGuideTh}</div>
+          </div>
+        </div>
+        <div class="modal-two-col">
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+              <span style="font-size:12px;font-weight:700;color:var(--bond-gold-bright)">แต้มสเตตัสคงเหลือ: ${p.attributePoints}</span>
+              ${this.actions.onResetAttributes ? `<button class="retro-btn" id="ro-reset-stats-btn" style="padding:3px 8px;font-size:11px">รีสเตตัส</button>` : ''}
+            </div>
+            <div class="region-list">${attrRowsHtml}</div>
+          </div>
+          <div>
+            <div style="font-size:12px;font-weight:700;color:var(--bond-text-secondary);margin-bottom:6px">ค่าพลังรวม (Derived Stats)</div>
+            <div class="stat-grid" style="margin-bottom:8px">
+              <div class="stat-row"><span>HP</span><span>${p.hp}/${p.stats.maxHp}</span></div>
+              <div class="stat-row"><span>SP/MP</span><span>${p.mp}/${p.stats.maxMp}</span></div>
+              <div class="stat-row"><span>ATK</span><span>${p.stats.attack}</span></div>
+              <div class="stat-row"><span>MATK</span><span>${p.stats.magicAttack ?? p.stats.attack}</span></div>
+              <div class="stat-row"><span>DEF</span><span>${p.stats.defense}</span></div>
+              <div class="stat-row"><span>MDEF</span><span>${p.stats.magicDefense ?? p.stats.defense}</span></div>
+              <div class="stat-row"><span>HIT</span><span>${p.stats.hit ?? 100}</span></div>
+              <div class="stat-row"><span>FLEE</span><span>${p.stats.flee ?? 80}</span></div>
+              <div class="stat-row"><span>CRIT</span><span>${Math.round(p.stats.critRate * 100)}%</span></div>
+              <div class="stat-row"><span>ASPD</span><span>${p.stats.aspd ?? 156}</span></div>
+            </div>
+            <div style="font-size:11px;color:var(--bond-text-secondary);background:var(--bond-bg-0);border:1px solid var(--bond-border-subtle);border-radius:4px;padding:8px">
+              <div style="font-weight:700;color:var(--bond-gold-bright);margin-bottom:3px">สกิลประจำสาย ${jobDef.nameEn}</div>
+              ${jobDef.signatureSkills.map((sk) => `<div>• <strong>${sk.name}</strong>: ${sk.descTh}</div>`).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+
+      const jobSwitchHtml = `
+        <div style="font-size:12px;color:var(--bond-text-secondary);margin-bottom:8px">
+          เลือกเปลี่ยนสายอาชีพได้ทันที (ชุด ตัวละคร 48×48, อาวุธ, โบนัสสเตตัส และระยะโจมตีจะเปลี่ยนตามอาชีพ)
+        </div>
+        <div class="region-list">
+          ${JOB_CLASS_LIST.map((j) => {
+            const isCurr = j.id === p.jobClass;
+            return `
+              <div class="region-row ${isCurr ? 'current' : ''}">
+                <div style="display:flex;align-items:center;gap:10px">
+                  <img src="${j.portraitUrl}" class="pixel-icon" style="width:44px;height:44px" alt="${j.nameTh}" />
+                  <div>
+                    <div style="font-weight:700;color:${j.accentColor}">${j.nameTh} (${j.nameEn}) · ${j.roleTh}</div>
+                    <div style="font-size:11px;color:var(--bond-text-secondary)">${j.buildGuideTh}</div>
+                  </div>
+                </div>
+                ${
+                  isCurr
+                    ? `<span style="color:var(--bond-success);font-weight:700">อาชีพปัจจุบัน</span>`
+                    : `<button class="retro-btn" data-switch-job="${j.id}">เปลี่ยนอาชีพ</button>`
+                }
+              </div>
+            `;
+          }).join('')}
         </div>
       `;
 
       this.modalEl.innerHTML = `
         <div class="modal-header">
-          <span>สถานะ & อุปกรณ์ — ${p.name} (Lv.${p.level})</span>
-          <button class="modal-close" id="modal-close-btn">X</button>
+          <span>สถานะ & สายอาชีพ — ${p.name} (${jobDef.nameTh} Lv.${p.level})</span>
+          <button class="modal-close" id="modal-close-btn" aria-label="ปิดหน้าต่าง">X</button>
         </div>
         ${divider}
         <div class="modal-tabs">
-          <button class="retro-btn ${this.characterTab === 'status' ? 'active-tab' : ''}" data-char-tab="status">ค่าสถานะ</button>
-          <button class="retro-btn ${this.characterTab === 'equipment' ? 'active-tab' : ''}" data-char-tab="equipment">อุปกรณ์ที่สวมใส่</button>
+          <button class="retro-btn ${this.characterTab === 'status' ? 'active-tab' : ''}" data-char-tab="status">สเตตัส 6 ค่า</button>
+          <button class="retro-btn ${this.characterTab === 'job' ? 'active-tab' : ''}" data-char-tab="job">เปลี่ยนสายอาชีพ (6)</button>
+          <button class="retro-btn ${this.characterTab === 'equipment' ? 'active-tab' : ''}" data-char-tab="equipment">อุปกรณ์สวมใส่</button>
         </div>
-        ${this.characterTab === 'status' ? statusBody : `<div class="region-list">${eqHtml}</div>`}
+        ${
+          this.characterTab === 'status'
+            ? statusBody
+            : this.characterTab === 'job'
+              ? jobSwitchHtml
+              : `<div class="region-list">${eqHtml}</div>`
+        }
       `;
 
       this.modalEl.querySelectorAll<HTMLButtonElement>('[data-char-tab]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          this.characterTab = btn.dataset.charTab as 'status' | 'equipment';
+          this.characterTab = btn.dataset.charTab as 'status' | 'equipment' | 'job';
           this.renderActiveModal();
         });
       });
 
       this.modalEl.querySelectorAll<HTMLButtonElement>('[data-attr]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          this.actions.onSpendAttribute?.(
-            btn.dataset.attr as 'strength' | 'agility' | 'intelligence'
-          );
+          this.actions.onSpendAttribute?.(btn.dataset.attr as AttributeKey);
+        });
+      });
+
+      this.modalEl.querySelector('#ro-reset-stats-btn')?.addEventListener('click', () => {
+        this.actions.onResetAttributes?.();
+      });
+
+      this.modalEl.querySelectorAll<HTMLButtonElement>('[data-switch-job]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.actions.onChangeJobClass?.(btn.dataset.switchJob as JobClassId, false);
+          this.characterTab = 'status';
+          this.renderActiveModal();
         });
       });
 

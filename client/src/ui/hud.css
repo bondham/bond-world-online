@@ -1713,3 +1713,65 @@ input:focus-visible,
     scroll-behavior: auto !important;
   }
 }
+
+/* ============================================================
+   RO 6-JOB CLASS GRID & 6-STAT ALLOCATION COMPONENTS
+   ============================================================ */
+.ro-job-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.ro-job-thumb {
+  width: 40px;
+  height: 40px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  border: 1px solid var(--bond-border);
+  border-radius: var(--bond-radius-sm);
+  background: var(--bond-bg-0);
+}
+
+.ro-hero-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--bond-space-3);
+  padding: var(--bond-space-2) var(--bond-space-3);
+  margin-bottom: var(--bond-space-3);
+  background: var(--bond-bg-0);
+  border: 1px solid var(--bond-border-strong);
+  border-radius: var(--bond-radius-sm);
+}
+
+.ro-stat-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  background: var(--bond-surface-1);
+  border: 1px solid var(--bond-border-subtle);
+  border-radius: var(--bond-radius-sm);
+}
+
+.ro-stat-row.recommended {
+  border-color: rgba(213, 173, 91, 0.55);
+}
+
+.ro-rec-pill {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgba(213, 173, 91, 0.16);
+  color: var(--bond-gold-bright);
+  border: 1px solid rgba(213, 173, 91, 0.45);
+}
+
+@media (max-width: 599px) {
+  .ro-job-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

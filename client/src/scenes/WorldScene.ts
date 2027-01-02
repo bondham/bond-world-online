@@ -1,13 +1,17 @@
 import Phaser from 'phaser';
 import {
+  ATTRIBUTE_META,
   calculateDamage,
   getZoneAtTile,
   ITEMS_BY_ID,
+  JOB_CLASSES,
   MONSTER_TEMPLATES,
   SOLID_TILES,
   TILE_SIZE,
+  type AttributeKey,
   type ChatMessage,
   type EquipmentSlot,
+  type JobClassId,
   type OnlinePlayerSnapshot,
   type OnlineSocialState,
   type PlayerState,
@@ -1080,13 +1084,37 @@ export class WorldScene extends Phaser.Scene {
     this.emitZoneAndState(true);
   }
 
-  public spendAttribute(attr: 'strength' | 'agility' | 'intelligence'): void {
+  public spendAttribute(attr: AttributeKey): void {
     if (ProgressionSystem.spendAttributePoint(this.player.state, attr)) {
       this.player.recalculateStats(false);
       this.audio.playUiClick();
-      this.pushChat('system', 'STATS', `Increased ${attr.toUpperCase()} by +1!`);
+      const meta = ATTRIBUTE_META[attr];
+      this.pushChat('system', 'สเตตัส', `อัพ ${meta.code} (${meta.nameTh}) +1 สำเร็จ!`);
       this.emitZoneAndState(true);
     }
+  }
+
+  public changeJobClass(jobClass: JobClassId, resetStats = false): void {
+    if (!this.player) return;
+    const def = JOB_CLASSES[jobClass];
+    if (!def) return;
+    this.player.setJobClass(jobClass, resetStats);
+    this.audio.playLevelUp();
+    this.pushChat(
+      'system',
+      'เปลี่ยนอาชีพ',
+      `เปลี่ยนสายอาชีพเป็น [${def.nameTh} · ${def.nameEn}] เรียบร้อย!`
+    );
+    this.emitZoneAndState(true);
+  }
+
+  public resetAttributes(): void {
+    if (!this.player) return;
+    ProgressionSystem.resetAttributes(this.player.state);
+    this.player.refreshNameLabel();
+    this.audio.playUiClick();
+    this.pushChat('system', 'สเตตัส', 'รีเซ็ตแต้มสเตตัสเรียบร้อย พร้อมจัดสายใหม่!');
+    this.emitZoneAndState(true);
   }
 
   public acceptQuest(questId: string): void {
@@ -1470,7 +1498,7 @@ export class WorldScene extends Phaser.Scene {
   public loadSavedPlayerState(saved: PlayerState, silent = false): void {
     if (!this.player) return;
     this.clearMouseTargets();
-    this.player.state = structuredClone(saved);
+    this.player.state = ProgressionSystem.normalizeLoadedState(structuredClone(saved));
     const mapPixelW = this.worldMap.width * TILE_SIZE;
     const mapPixelH = this.worldMap.height * TILE_SIZE;
     const safeX = Phaser.Math.Clamp(saved.x || 384, TILE_SIZE, mapPixelW - TILE_SIZE);
@@ -1478,7 +1506,7 @@ export class WorldScene extends Phaser.Scene {
     this.player.sprite.setPosition(safeX, safeY);
     this.player.state.x = Math.round(safeX);
     this.player.state.y = Math.round(safeY);
-    this.player.nameLabel.setText(`${this.player.state.name} Lv.${this.player.state.level}`);
+    this.player.syncJobTexture();
 
     // Update opened chest textures
     for (const chestId of this.player.state.openedChests ?? []) {
@@ -1624,21 +1652,24 @@ export class WorldScene extends Phaser.Scene {
 
   private upsertRemotePlayer(snap: OnlinePlayerSnapshot): void {
     let ent = this.remotePlayers.get(snap.id);
-    const tagPrefix = snap.guildTag ? `[${snap.guildTag}] ` : '';
-    const pvpBadge = snap.pvpEnabled ? ' ⚔' : '';
+    const jobDef = JOB_CLASSES[snap.jobClass ?? 'swordsman'] ?? JOB_CLASSES.swordsman;
+    const texKey = this.textures.exists(jobDef.spriteKey) ? jobDef.spriteKey : 'hero';
+    const tagPrefix = snap.guildTag ? `[${snap.guildTag}] ` : `[${jobDef.nameTh}] `;
+    const pvpBadge = snap.pvpEnabled ? ' [PVP]' : '';
     const labelText = `${tagPrefix}${snap.name} Lv.${snap.level}${pvpBadge}`;
 
     if (!ent) {
-      const shadow = this.add.ellipse(snap.x, snap.y + 13, 20, 8, 0x0a0e1a, 0.42).setDepth(6);
-      const sprite = this.add.sprite(snap.x, snap.y, 'hero', 16).setDepth(9.5);
-      sprite.setTint(snap.pvpEnabled ? 0xffb3b8 : 0xdbf0ff);
-      sprite.play('hero-idle-down');
+      const shadow = this.add.ellipse(snap.x, snap.y + 19, 24, 9, 0x090d13, 0.42).setDepth(6);
+      const sprite = this.add.sprite(snap.x, snap.y, texKey, 16).setDepth(9.5);
+      sprite.setTint(snap.pvpEnabled ? 0xffb3b8 : 0xffffff);
+      sprite.play(`${texKey}-idle-down`);
       const label = this.add
-        .text(snap.x, snap.y - 22, labelText, {
-          fontFamily: '"Chakra Petch", sans-serif',
+        .text(snap.x, snap.y - 28, labelText, {
+          fontFamily: '"Noto Sans Thai", "Inter", sans-serif',
           fontSize: '10px',
-          color: snap.pvpEnabled ? '#ff808b' : '#9eeeff',
-          stroke: '#101522',
+          fontStyle: 'bold',
+          color: snap.pvpEnabled ? '#ff808b' : '#55c5bd',
+          stroke: '#090d13',
           strokeThickness: 3,
         })
         .setOrigin(0.5)
@@ -1649,9 +1680,12 @@ export class WorldScene extends Phaser.Scene {
       ent.targetX = snap.x;
       ent.targetY = snap.y;
       ent.snapshot = snap;
+      if (ent.sprite.texture.key !== texKey) {
+        ent.sprite.setTexture(texKey, 16);
+      }
       ent.label.setText(labelText);
-      ent.label.setColor(snap.pvpEnabled ? '#ff808b' : '#9eeeff');
-      ent.sprite.setTint(snap.pvpEnabled ? 0xffb3b8 : 0xdbf0ff);
+      ent.label.setColor(snap.pvpEnabled ? '#ff808b' : '#55c5bd');
+      ent.sprite.setTint(snap.pvpEnabled ? 0xffb3b8 : 0xffffff);
     }
   }
 
@@ -1672,15 +1706,17 @@ export class WorldScene extends Phaser.Scene {
       const moving = Math.hypot(dx, dy) > 2;
       ent.sprite.x += dx * 0.22;
       ent.sprite.y += dy * 0.22;
-      ent.shadow.setPosition(ent.sprite.x, ent.sprite.y + 13);
-      ent.label.setPosition(ent.sprite.x, ent.sprite.y - 22);
+      ent.shadow.setPosition(ent.sprite.x, ent.sprite.y + 19);
+      ent.label.setPosition(ent.sprite.x, ent.sprite.y - 28);
 
+      const jobDef = JOB_CLASSES[ent.snapshot.jobClass ?? 'swordsman'] ?? JOB_CLASSES.swordsman;
+      const texKey = this.textures.exists(jobDef.spriteKey) ? jobDef.spriteKey : 'hero';
       const dir = ent.snapshot.facing || 'down';
       const animKey = ent.snapshot.sitting
-        ? `hero-sit-${dir}`
+        ? `${texKey}-sit-${dir}`
         : moving
-          ? `hero-walk-${dir}`
-          : `hero-idle-${dir}`;
+          ? `${texKey}-walk-${dir}`
+          : `${texKey}-idle-${dir}`;
       if (ent.sprite.anims.currentAnim?.key !== animKey && this.anims.exists(animKey)) {
         ent.sprite.play(animKey, true);
       }
@@ -1691,6 +1727,7 @@ export class WorldScene extends Phaser.Scene {
       this.lastNetSync = time;
       this.network.sendSync({
         name: this.player.state.name,
+        jobClass: this.player.state.jobClass,
         level: this.player.state.level,
         hp: this.player.state.hp,
         maxHp: this.player.state.stats.maxHp,

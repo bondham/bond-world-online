@@ -40,6 +40,8 @@ export function startBondWorldGame(): {
     onDropItem: (uid) => worldScene.dropInventoryItem(uid),
     onSortInventory: () => worldScene.sortInventory(),
     onSpendAttribute: (attr) => worldScene.spendAttribute(attr),
+    onChangeJobClass: (jobClass, resetStats) => worldScene.changeJobClass(jobClass, resetStats),
+    onResetAttributes: () => worldScene.resetAttributes(),
     onAcceptQuest: (questId) => worldScene.acceptQuest(questId),
     onClaimQuest: (questId) => worldScene.claimQuest(questId),
     onBuyItem: (itemId) => worldScene.buyShopItem(itemId),

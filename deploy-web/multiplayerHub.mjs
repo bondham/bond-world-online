@@ -118,6 +118,7 @@ export function attachMultiplayerHub(httpServer) {
     const player = {
       id: playerId,
       name: `Adventurer_${seq}`,
+      jobClass: 'swordsman',
       level: 1,
       hp: 100,
       maxHp: 100,
@@ -163,6 +164,12 @@ export function attachMultiplayerHub(httpServer) {
           const prevName = player.name;
           if (typeof payload.name === 'string' && payload.name.trim()) {
             player.name = payload.name.trim().slice(0, 18);
+          }
+          if (
+            typeof payload.jobClass === 'string' &&
+            ['novice', 'swordsman', 'mage', 'archer', 'acolyte', 'thief'].includes(payload.jobClass)
+          ) {
+            player.jobClass = payload.jobClass;
           }
           if (typeof payload.level === 'number') player.level = Math.max(1, Math.min(100, Math.floor(payload.level)));
           if (typeof payload.hp === 'number') player.hp = Math.max(0, Math.floor(payload.hp));

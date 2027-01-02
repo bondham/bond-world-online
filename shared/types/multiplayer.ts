@@ -1,8 +1,9 @@
-import type { Direction } from './game.ts';
+import type { Direction, JobClassId } from './game.ts';
 
 export interface OnlinePlayerSnapshot {
   id: string;
   name: string;
+  jobClass?: JobClassId;
   level: number;
   hp: number;
   maxHp: number;

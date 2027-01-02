@@ -216,6 +216,7 @@ export class OnlineNetworkClient implements NetworkClient {
 
   public sendSync(state: {
     name: string;
+    jobClass?: string;
     level: number;
     hp: number;
     maxHp: number;

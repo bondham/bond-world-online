@@ -14,16 +14,37 @@ export type ItemRarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
 
 export type EquipmentSlot = 'weapon' | 'armor' | 'helmet' | 'boots' | 'accessory';
 
+export type JobClassId =
+  | 'novice'
+  | 'swordsman'
+  | 'mage'
+  | 'archer'
+  | 'acolyte'
+  | 'thief';
+
+export type AttributeKey =
+  | 'strength'
+  | 'agility'
+  | 'vitality'
+  | 'intelligence'
+  | 'dexterity'
+  | 'luck';
+
 export interface ItemBonuses {
   attack?: number;
+  magicAttack?: number;
   defense?: number;
+  magicDefense?: number;
   maxHp?: number;
   maxMp?: number;
   speed?: number;
   critRate?: number;
   strength?: number;
   agility?: number;
+  vitality?: number;
   intelligence?: number;
+  dexterity?: number;
+  luck?: number;
 }
 
 export interface ItemDefinition {
@@ -55,14 +76,22 @@ export type EquipmentState = Partial<Record<EquipmentSlot, InventoryItemInstance
 export interface CharacterAttributes {
   strength: number;
   agility: number;
+  vitality: number;
   intelligence: number;
+  dexterity: number;
+  luck: number;
 }
 
 export interface DerivedStats {
   maxHp: number;
   maxMp: number;
   attack: number;
+  magicAttack: number;
   defense: number;
+  magicDefense: number;
+  hit: number;
+  flee: number;
+  aspd: number; // 150..193 RO-style ASPD scale
   speed: number;
   critRate: number; // 0..1
 }
@@ -107,13 +136,18 @@ export interface CraftingRecipe {
 export interface PlayerState {
   id: string;
   name: string;
+  jobClass: JobClassId;
   level: number;
   exp: number;
   expToNext: number;
+  jobLevel: number;
+  jobExp: number;
+  jobExpToNext: number;
   hp: number;
   mp: number;
   gold: number;
   attributePoints: number;
+  skillPoints: number;
   attributes: CharacterAttributes;
   stats: DerivedStats;
   zoneId: string;
