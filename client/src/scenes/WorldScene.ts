@@ -195,8 +195,8 @@ export class WorldScene extends Phaser.Scene {
       'world-tiles',
       TILE_SIZE,
       TILE_SIZE,
-      0,
-      0
+      2,
+      4
     );
     if (!tileset) {
       throw new Error('Failed to load procedural world-tiles tileset');
@@ -235,7 +235,14 @@ export class WorldScene extends Phaser.Scene {
     this.interactBubble = this.add
       .image(0, 0, 'interact_bubble')
       .setDepth(25)
-      .setVisible(false);
+      .setVisible(false)
+      .setInteractive({ useHandCursor: true });
+    this.interactBubble.on('pointerdown', (_pointer: Phaser.Input.Pointer, _lx: number, _ly: number, event: Phaser.Types.Input.EventData) => {
+      event.stopPropagation();
+      if (this.nearestInteractable) {
+        this.triggerInteract(this.nearestInteractable);
+      }
+    });
 
     const cam = this.cameras.main;
     cam.setBounds(0, 0, mapPixelW, mapPixelH);
@@ -511,7 +518,10 @@ export class WorldScene extends Phaser.Scene {
     for (const item of this.worldMap.interactables) {
       const ix = item.tileX * TILE_SIZE + TILE_SIZE / 2;
       const iy = item.tileY * TILE_SIZE + TILE_SIZE / 2;
-      if (Phaser.Math.Distance.Between(wx, wy, ix, iy) <= 24) {
+      if (
+        Phaser.Math.Distance.Between(wx, wy, ix, iy) <= 40 ||
+        Phaser.Math.Distance.Between(wx, wy, ix, iy - 16) <= 28
+      ) {
         return item;
       }
     }
@@ -903,13 +913,16 @@ export class WorldScene extends Phaser.Scene {
   }
 
   public triggerInteract(explicitTarget?: WorldInteractable): void {
-    if (!explicitTarget && this.tryPickupNearbyLoot(44)) {
+    if (!explicitTarget && this.tryPickupNearbyLoot(52)) {
       return;
     }
 
+    if (!explicitTarget) {
+      this.updateNearestInteractable();
+    }
     const target = explicitTarget ?? this.nearestInteractable;
     if (!target) {
-      this.pushChat('system', 'SYSTEM', 'Nothing nearby to interact with.');
+      this.pushChat('system', 'ระบบ', 'เดินเข้าใกล้หีบสมบัติหรือ NPC อีกนิดแล้วกดปุ่ม [คุย/เก็บ] หรือแตะที่หีบได้เลย');
       return;
     }
 
@@ -924,8 +937,11 @@ export class WorldScene extends Phaser.Scene {
     }
 
     if (target.type === 'chest' && target.chestLoot) {
+      const cx = target.tileX * TILE_SIZE + TILE_SIZE / 2;
+      const cy = target.tileY * TILE_SIZE + TILE_SIZE / 2;
       if (this.player.state.openedChests.includes(target.id)) {
-        this.pushChat('system', 'CHEST', `${target.name} is already empty.`);
+        this.spawnFloatingText(cx, cy - 16, 'เปิดไปแล้ว', '#b9b5a9');
+        this.pushChat('system', 'หีบสมบัติ', `${target.name} ถูกเปิดไปแล้ว`);
         return;
       }
       this.player.state.openedChests.push(target.id);
@@ -936,10 +952,16 @@ export class WorldScene extends Phaser.Scene {
       const itemDef = ITEMS_BY_ID[target.chestLoot.itemId];
       this.audio.playLevelUp();
       this.player.triggerEmote('cheer', this.time.now);
+      this.spawnFloatingText(
+        cx,
+        cy - 18,
+        `+${target.chestLoot.gold} G · ${itemDef?.name ?? target.chestLoot.itemId}`,
+        '#f1d28a'
+      );
       this.pushChat(
         'loot',
-        'TREASURE',
-        `Opened ${target.name}! Received +${target.chestLoot.gold} G and ${itemDef?.name ?? target.chestLoot.itemId}!`
+        'หีบสมบัติ',
+        `เปิด ${target.name} สำเร็จ! ได้รับ +${target.chestLoot.gold} G และ ${itemDef?.name ?? target.chestLoot.itemId}!`
       );
       this.emitZoneAndState(true);
       return;
@@ -1317,9 +1339,9 @@ export class WorldScene extends Phaser.Scene {
       const ix = this.targetInteractable.tileX * TILE_SIZE + TILE_SIZE / 2;
       const iy = this.targetInteractable.tileY * TILE_SIZE + TILE_SIZE / 2;
       const dx = ix - this.player.sprite.x;
-      const dy = iy - this.player.sprite.y;
+      const dy = iy - (this.player.sprite.y + 10);
       const dist = Math.hypot(dx, dy);
-      if (dist <= 44) {
+      if (dist <= 64) {
         const chosen = this.targetInteractable;
         this.player.faceTowards(ix, iy);
         this.targetInteractable = null;
@@ -1385,17 +1407,14 @@ export class WorldScene extends Phaser.Scene {
 
   private updateNearestInteractable(): void {
     let closest: WorldInteractable | null = null;
-    let bestDist = 56;
+    let bestDist = 80;
+    const px = this.player.sprite.x;
+    const py = this.player.sprite.y + 10;
 
     for (const item of this.worldMap.interactables) {
       const ix = item.tileX * TILE_SIZE + TILE_SIZE / 2;
       const iy = item.tileY * TILE_SIZE + TILE_SIZE / 2;
-      const d = Phaser.Math.Distance.Between(
-        this.player.sprite.x,
-        this.player.sprite.y,
-        ix,
-        iy
-      );
+      const d = Phaser.Math.Distance.Between(px, py, ix, iy);
       if (d < bestDist) {
         bestDist = d;
         closest = item;

@@ -27,10 +27,10 @@ export class BootScene extends Phaser.Scene {
       label.destroy();
     });
 
-    const v = '?v=7';
+    const v = '?v=8';
 
-    // Master 32x32 pixel-art tileset
-    this.load.image('world-tiles', `/assets/tilesets/world_tileset.png${v}`);
+    // Master 32x32 pixel-art tileset (2px extruded: margin=2, spacing=4 to eliminate WebGL scroll seams)
+    this.load.image('world-tiles', `/assets/tilesets/world_tileset_extruded.png${v}`);
 
     // 2026 HD RO Job Class Sprite Sheets (48x48, 4 cols x 15 rows = 60 frames each)
     const jobKeys = [

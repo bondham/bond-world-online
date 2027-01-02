@@ -449,7 +449,8 @@ export class HudController {
 
   private bindEvents(): void {
     this.root.querySelectorAll<HTMLButtonElement>('[data-action]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
         const action = btn.dataset.action;
         if (action === 'attack') this.actions.onAttack();
         if (action === 'interact') this.actions.onInteract();
